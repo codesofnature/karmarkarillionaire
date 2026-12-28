@@ -1,5 +1,7 @@
 """Karmarkarillionaire: a deep-sea trivia dive. Run with: streamlit run code/app.py"""
+import re
 import time
+import uuid
 from datetime import date
 from html import escape
 
@@ -13,6 +15,10 @@ S = st.session_state
 S.setdefault("screen", "home")
 S.setdefault("seen", [])
 S.setdefault("name", "Diver")
+if "who" not in S:
+    # A random number kept in this browser, so two visitors with the same name don't share a daily dive.
+    kept = st.context.cookies.get("diver", "")
+    S.who = kept if re.fullmatch(r"[0-9a-f]{32}", kept) else uuid.uuid4().hex
 
 
 # ---------------------------------------------------------------- look
@@ -79,8 +85,8 @@ def next_question():
         return open_question()
     S.screen = "end"
     entry = {"name": S.player, "mode": "Daily" if S.mode == "Daily" else "Free", "level": S.level,
-             "depth": total_depth(), "date": S.dive_date, "grid": grid()}
-    already = S.mode == "Daily" and eng.daily_result(eng.load_scores(), S.player, date.fromisoformat(S.dive_date))
+             "depth": total_depth(), "date": S.dive_date, "grid": grid(), "who": S.who}
+    already = S.mode == "Daily" and eng.daily_result(eng.load_scores(), S.player, date.fromisoformat(S.dive_date), S.who)
     if not already:
         eng.save_score(entry)
 
@@ -109,6 +115,8 @@ def header(q):
 # ---------------------------------------------------------------- screens
 def home():
     paint()
+    st.html(f"""<script>document.cookie = "diver={S.who}; path=/; max-age=31536000; SameSite=Lax";</script>""",
+            unsafe_allow_javascript=True)
     st.html('<div class="title">Karmarkarillionaire</div>')
     trivia, links = st.tabs(["🤿 Trivia dive", "🔗 Connections"])
     with trivia:
@@ -123,10 +131,10 @@ def trivia_home():
     S.name = st.text_input("Your diver name", value=S.name, max_chars=16)
     name = S.name.strip() or "Diver"
     scores = eng.load_scores()
-    done = eng.daily_result(scores, name)
+    done = eng.daily_result(scores, name, who=S.who)
 
     if done:
-        days = eng.streak(scores, name)
+        days = eng.streak(scores, name, S.who)
         st.success(f"Today's dive is done, {name}: **{done['depth']:,} m** {done['grid']}  \n"
                    f"🔥 {days}-day streak. New questions tomorrow!")
     else:

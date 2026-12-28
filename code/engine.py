@@ -168,14 +168,19 @@ def save_score(entry):
         tmp.replace(SCORES_FILE)
 
 
-def daily_result(scores, name, day=None):
+def mine(score, name, who=""):
+    """Same diver: the same name in the same browser. Scores saved before browsers were told apart go by name."""
+    return score["name"].lower() == name.lower() and score.get("who", who) == who
+
+
+def daily_result(scores, name, day=None, who=""):
     day = (day or date.today()).isoformat()
     return next((s for s in scores if s["mode"] == "Daily" and s["date"] == day
-                 and s["name"].lower() == name.lower()), None)
+                 and mine(s, name, who)), None)
 
 
-def streak(scores, name):
-    days = {s["date"] for s in scores if s["mode"] == "Daily" and s["name"].lower() == name.lower()}
+def streak(scores, name, who=""):
+    days = {s["date"] for s in scores if s["mode"] == "Daily" and mine(s, name, who)}
     d = date.today()
     if d.isoformat() not in days:
         d -= timedelta(days=1)
