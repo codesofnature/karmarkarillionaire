@@ -1,0 +1,14 @@
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"
+
+[theme]
+base = "dark"
+primaryColor = "#ff7a45"
+backgroundColor = "#0b3a4f"
+secondaryBackgroundColor = "#0a2a40"
+textColor = "#f2fbff"
+font = "'Baloo 2':https://fonts.googleapis.com/css2?family=Baloo+2:wght@400;600;700;800&display=swap"
+baseRadius = "large"

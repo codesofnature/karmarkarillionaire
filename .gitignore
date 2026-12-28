@@ -1,0 +1,4 @@
+__pycache__/
+data/scores.json
+data/scores.tmp
+*.lnk

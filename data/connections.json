@@ -1,0 +1,102 @@
+[
+  [
+    {"theme": "Programming languages", "words": ["Python", "Ruby", "Java", "Swift"]},
+    {"theme": "Gemstones", "words": ["Opal", "Topaz", "Garnet", "Emerald"]},
+    {"theme": "Fast", "words": ["Rapid", "Quick", "Fleet", "Speedy"]}
+  ],
+  [
+    {"theme": "Metals on the periodic table", "words": ["Mercury", "Iron", "Tin", "Lead"]},
+    {"theme": "Roman gods", "words": ["Vulcan", "Juno", "Minerva", "Neptune"]},
+    {"theme": "Show the way", "words": ["Steer", "Direct", "Pilot", "Usher"]}
+  ],
+  [
+    {"theme": "Pandava brothers", "words": ["Arjuna", "Bhima", "Nakula", "Sahadeva"]},
+    {"theme": "Rivers of India", "words": ["Krishna", "Godavari", "Kaveri", "Narmada"]},
+    {"theme": "Other great Mahabharata warriors", "words": ["Karna", "Drona", "Ekalavya", "Abhimanyu"]}
+  ],
+  [
+    {"theme": "Vahanas (deities' mounts)", "words": ["Lion", "Mouse", "Peacock", "Owl"]},
+    {"theme": "Computer gear", "words": ["Keyboard", "Monitor", "Printer", "Speaker"]},
+    {"theme": "US government", "words": ["House", "Senate", "Cabinet", "Court"]}
+  ],
+  [
+    {"theme": "Faces on Mount Rushmore", "words": ["Washington", "Jefferson", "Lincoln", "Roosevelt"]},
+    {"theme": "State capitals", "words": ["Madison", "Jackson", "Pierre", "Austin"]},
+    {"theme": "American car brands", "words": ["Ford", "Tesla", "Dodge", "Chrysler"]}
+  ],
+  [
+    {"theme": "SI units named after people", "words": ["Newton", "Kelvin", "Pascal", "Watt"]},
+    {"theme": "Women of science", "words": ["Curie", "Franklin", "Lovelace", "Hopper"]},
+    {"theme": "Programming languages", "words": ["Ada", "Scratch", "Rust", "Go"]}
+  ],
+  [
+    {"theme": "Results of arithmetic", "words": ["Sum", "Product", "Difference", "Quotient"]},
+    {"theme": "Parts of a tree", "words": ["Root", "Branch", "Trunk", "Leaf"]},
+    {"theme": "Git commands", "words": ["Commit", "Merge", "Push", "Clone"]}
+  ],
+  [
+    {"theme": "Types of triangle", "words": ["Right", "Acute", "Scalene", "Isosceles"]},
+    {"theme": "Correct", "words": ["Proper", "True", "Exact", "Accurate"]},
+    {"theme": "Marks on letters", "words": ["Grave", "Cedilla", "Tilde", "Circumflex"]}
+  ],
+  [
+    {"theme": "Avatars of Vishnu", "words": ["Matsya", "Kurma", "Varaha", "Vamana"]},
+    {"theme": "Ramayana characters", "words": ["Sita", "Hanuman", "Ravana", "Jatayu"]},
+    {"theme": "From the churning of the ocean", "words": ["Amrita", "Halahala", "Airavata", "Kamadhenu"]}
+  ],
+  [
+    {"theme": "Civil War battles", "words": ["Gettysburg", "Antietam", "Shiloh", "Vicksburg"]},
+    {"theme": "Revolutionary War battles", "words": ["Saratoga", "Yorktown", "Trenton", "Princeton"]},
+    {"theme": "Ivy League schools", "words": ["Brown", "Yale", "Cornell", "Harvard"]}
+  ],
+  [
+    {"theme": "macOS versions", "words": ["Ventura", "Sonoma", "Catalina", "Monterey"]},
+    {"theme": "Cookies", "words": ["Oreo", "Shortbread", "Snickerdoodle", "Macaroon"]},
+    {"theme": "Android versions", "words": ["Nougat", "Donut", "Marshmallow", "Eclair"]}
+  ],
+  [
+    {"theme": "Bones", "words": ["Radius", "Femur", "Tibia", "Ulna"]},
+    {"theme": "Circle parts", "words": ["Chord", "Arc", "Diameter", "Sector"]},
+    {"theme": "On sheet music", "words": ["Key", "Note", "Rest", "Clef"]}
+  ],
+  [
+    {"theme": "Hidden animals (ape, cat, cow, rat)", "words": ["Escape", "Educate", "Scowl", "Bratwurst"]},
+    {"theme": "Keyboard keys", "words": ["Shift", "Control", "Tab", "Return"]},
+    {"theme": "Seen in deep space", "words": ["Comet", "Nebula", "Quasar", "Pulsar"]}
+  ],
+  [
+    {"theme": "Founding Fathers", "words": ["Hamilton", "Franklin", "Adams", "Jay"]},
+    {"theme": "Birds", "words": ["Robin", "Cardinal", "Wren", "Finch"]},
+    {"theme": "Broadway musicals", "words": ["Wicked", "Cats", "Rent", "Evita"]}
+  ],
+  [
+    {"theme": "The four Vedas", "words": ["Rig", "Sama", "Yajur", "Atharva"]},
+    {"theme": "Kinds of truck", "words": ["Pickup", "Tanker", "Dump", "Tow"]},
+    {"theme": "Clouds", "words": ["Cirrus", "Stratus", "Cumulus", "Nimbus"]}
+  ],
+  [
+    {"theme": "Quarks", "words": ["Up", "Down", "Strange", "Charm"]},
+    {"theme": "Pixar films", "words": ["Coco", "Brave", "Soul", "Cars"]},
+    {"theme": "Odd", "words": ["Weird", "Peculiar", "Curious", "Bizarre"]}
+  ],
+  [
+    {"theme": "Fibonacci numbers", "words": ["5", "13", "21", "34"]},
+    {"theme": "Perfect squares", "words": ["4", "16", "25", "49"]},
+    {"theme": "Prime numbers", "words": ["7", "11", "19", "23"]}
+  ],
+  [
+    {"theme": "Chess pieces", "words": ["King", "Queen", "Rook", "Knight"]},
+    {"theme": "Civil rights heroes", "words": ["Parks", "Tubman", "Lewis", "Evers"]},
+    {"theme": "Crow family birds", "words": ["Raven", "Jay", "Magpie", "Crow"]}
+  ],
+  [
+    {"theme": "Data structures", "words": ["Stack", "Queue", "Heap", "Array"]},
+    {"theme": "A big pile", "words": ["Mound", "Mass", "Bundle", "Load"]},
+    {"theme": "Physics quantities", "words": ["Force", "Energy", "Velocity", "Momentum"]}
+  ],
+  [
+    {"theme": "Space shuttles", "words": ["Columbia", "Discovery", "Atlantis", "Endeavour"]},
+    {"theme": "Apollo astronauts", "words": ["Armstrong", "Aldrin", "Collins", "Lovell"]},
+    {"theme": "Legendary places", "words": ["El Dorado", "Shangri-La", "Avalon", "Camelot"]}
+  ]
+]
