@@ -51,7 +51,7 @@ def choose():
     """A game was picked on the start screen. What is used up starts over."""
     sent = S.menu.go or {}
     game, cats = sent.get("game"), [c for c in eng.CATEGORIES if c in sent.get("cats", [])]
-    if S.screen != "home" or sent.get("level") not in eng.LEVELS or (game in ("trivia", "connections") and not cats):
+    if S.screen != "home" or sent.get("level") not in eng.LEVELS or (game != "daily" and not cats):
         return
     S.update(pick=sent["level"], cats=cats or S.cats, picked=S.get("picked") or set(cats) != set(S.cats))
     if game == "trivia":
@@ -64,7 +64,7 @@ def choose():
         connections.start(S.pick)
     elif game == "wordfish":
         if not wordfish.fresh():
-            memory.forget("seen_words", [w["id"] for w in eng.words()])
+            memory.forget("seen_words", [w["id"] for w in wordfish.chosen()])
         wordfish.start(S.pick)
     elif game == "daily" and daily_open():
         start(eng.daily_dive(eng.questions(), S.pick, seen=S.seen), "Daily", S.pick)

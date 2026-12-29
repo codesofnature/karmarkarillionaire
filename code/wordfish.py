@@ -1,7 +1,9 @@
-"""Wordfish: find the five-letter word. Typing and colouring happen in the player's browser, so every tap answers at once;
+"""Wordfish: a question of the chosen topics, whose answer is a five-letter word. Typing and colouring happen in the player's browser, so every tap answers at once;
 the server only hears how it ended. When the time is up you may go on, without the time bonus."""
 import base64
+import random
 import time
+from html import escape
 
 import streamlit as st
 
@@ -12,7 +14,7 @@ S = st.session_state
 
 CSS = """
 :host { display: block; font-family: inherit; color: inherit; }
-.fish { --rows: 6; --t: clamp(30px, calc((100svh - 388px) / var(--rows)), 58px); max-width: 520px; margin: 0 auto; }
+.fish { --rows: 6; --t: clamp(30px, calc((100svh - 456px) / var(--rows)), 58px); max-width: 520px; margin: 0 auto; }
 .grid { display: grid; gap: 5px; justify-content: center; }
 .row { display: grid; grid-template-columns: repeat(5, var(--t)); gap: 5px; }
 .row b { display: grid; place-items: center; height: var(--t); font-size: calc(var(--t) * .6); font-weight: 800; text-transform: uppercase;
@@ -117,21 +119,26 @@ export default function ({ data, parentElement, setTriggerValue }) {
   for (const b of keys.querySelectorAll("[data-k]")) b.onclick = () => { b.blur(); press(b.dataset.k); };
   quit.onclick = () => { if (!my.over) end(false, 0); };
   // A real keyboard works too.
-  if (window.karmaTyping) document.removeEventListener("keydown", window.karmaTyping);
+  if (window.karmaTyping) window.removeEventListener("keydown", window.karmaTyping, true);
   window.karmaTyping = e => {
     if (!box.isConnected || e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-    if (k === "Enter" || k === "Backspace" || /^[a-z]$/.test(k)) { e.preventDefault(); press(k); }
+    if (k === "Enter" || k === "Backspace" || /^[a-z]$/.test(k)) { e.preventDefault(); e.stopPropagation(); press(k); }  // Streamlit has shortcuts on R and C
   };
-  document.addEventListener("keydown", window.karmaTyping);
+  window.addEventListener("keydown", window.karmaTyping, true);
   draw(false);
 }
 """
 
 
+def chosen():
+    """The words of the chosen topics. Each knows, per topic, its question, how hard it is there (1 to 5) and the full answer."""
+    return [w for w in eng.words() if set(w.get("in", ())) & set(S.cats)]
+
+
 def fresh():
-    """The words this browser has not had yet."""
-    return [w for w in eng.words() if w["id"] not in S.seen_words]
+    """The chosen words that this browser has not had yet."""
+    return [w for w in chosen() if w["id"] not in S.seen_words]
 
 
 def start(level):
@@ -140,8 +147,11 @@ def start(level):
         S.screen = "home"
         return
     rules = eng.LEVELS[level]
-    word = eng.by_level(left, rules["hard"], key="level")[0]["id"]
+    topic = random.choice([c for c in S.cats if any(c in w["in"] for w in left)])
+    found = eng.by_level([{"id": w["id"], "level": w["in"][topic][1], "in": w["in"][topic]} for w in left if topic in w["in"]], rules["hard"], key="level")[0]
+    word, (question, _, name) = found["id"], found["in"]
     S.seen_words = S.seen_words | {word}
+    S.update(w_topic=topic, w_name=name, w_clue=next(q["prompt"] for q in eng.questions() if q["id"] == question))
     S.update(screen="fish", w_word=word, w_level=level, w_id=time.time_ns() // 1000, w_end="", w_used=0, w_left=0.0,
              w_deadline=time.time() + rules["w_seconds"])
 
@@ -170,12 +180,18 @@ def clock():
         look.clock_face(S.w_deadline - time.time(), eng.LEVELS[S.w_level]["w_seconds"], 0)
 
 
+def clue():
+    part = "" if len(S.w_name.split()) == 1 else "<small>One word of the answer</small>"
+    st.html(f'<div class="clue">{eng.CATEGORIES[S.w_topic]} {escape(S.w_clue)}{part}</div>')
+
+
 def screen(go_home):
     rules = eng.LEVELS[S.w_level]
     if S.w_end:
         return result(go_home)
     look.air(rules["w_seconds"], S.w_deadline, time.time())
     clock()
+    clue()
     board = st.components.v2.component("karmarkarillionaire_wordfish", css=CSS, js=JS)
     board(key="fish", data={"id": S.w_id, "word": base64.b64encode(S.w_word.encode()).decode(), "tries": rules["w_tries"]}, on_end_change=ended)
 
@@ -197,6 +213,9 @@ def result(go_home):
     else:
         st.html('<div class="big miss">0 m</div>')
     st.html(f'<div class="center found">{S.w_word.upper()}</div>')
+    if len(S.w_name.split()) > 1:
+        st.html(f'<div class="center"><b>{escape(S.w_name)}</b></div>')
+    st.html(f'<div class="asked">{escape(S.w_clue)}</div>')
     if fresh():
         st.button("Next word", type="primary", width="stretch", on_click=start, args=(S.w_level,))
     st.button("Home", width="stretch", on_click=go_home)

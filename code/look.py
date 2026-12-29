@@ -103,6 +103,8 @@ STYLE = """<style>
 @keyframes shake2 { 15%, 55% { transform: translateX(-11px) rotate(-1deg); } 35%, 75% { transform: translateX(11px) rotate(1deg); } }
 .wrong { background: #ff5d5d33; border-left: 4px solid #ff7b7b; border-radius: .5rem; padding: .6rem .9rem; }
 .center { text-align: center; font-size: 1.2rem; }
+.clue { text-align: center; font-size: 1.25rem; font-weight: 700; line-height: 1.25; }
+.clue small { display: block; font-size: .95rem; font-weight: 400; opacity: .85; }
 .found { font-size: 2.4rem; font-weight: 800; letter-spacing: .18em; }
 .row { display: flex; justify-content: space-between; gap: 1rem; padding: .3rem 0; border-bottom: 1px solid #ffffff1f;
     animation: surface .5s ease-out backwards; animation-delay: calc(var(--i) * 70ms); }

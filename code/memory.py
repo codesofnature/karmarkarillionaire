@@ -19,7 +19,7 @@ export default function ({ data, setStateValue }) {
   const keep = "; path=/; max-age=31536000; SameSite=Lax", big = h => BigInt("0x" + h);
   const read = r => (document.cookie.match(r) || [])[1];
   const who = read(/(?:^|; )diver=([0-9a-f]{32})(?:;|$)/) || data.who;
-  const old = (read(/(?:^|; )seen=(\\d{1,6}(?:\\.[0-9a-f]{1,600}){2,3})(?:;|$)/) || "0.0.0").split(".");
+  const old = (read(/(?:^|; )seen=(\\d{1,6}(?:\\.[0-9a-f]{1,1200}){2,3})(?:;|$)/) || "0.0.0").split(".");
   let round = data.round, q = big(data.q), p = big(data.p), w = big(data.w);
   old[3] ||= "0";
   if (+old[0] > round) { round = +old[0]; q = big(old[1]); p = big(old[2]); w = big(old[3]); }
@@ -45,7 +45,7 @@ def load():
 
 def absorb(kept):
     """What the browser remembers from earlier visits, or from another tab."""
-    m = re.fullmatch(r"([0-9a-f]{32})\.(\d{1,6})\.([0-9a-f]{1,600})\.([0-9a-f]{1,600})\.([0-9a-f]{1,600})", kept or "")
+    m = re.fullmatch(r"([0-9a-f]{32})\.(\d{1,6})\.([0-9a-f]{1,1200})\.([0-9a-f]{1,1200})\.([0-9a-f]{1,1200})", kept or "")
     if not m or kept == S.kept:
         return
     S.kept, S.who, n = kept, m[1], int(m[2])

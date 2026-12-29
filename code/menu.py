@@ -56,7 +56,7 @@ export default function ({ data, parentElement, setTriggerValue }) {
     data.levels.forEach(([, name], n) => levels.children[n].setAttribute("aria-pressed", name === my.level));
     data.topics.forEach(([, , name], n) => topics.children[n].setAttribute("aria-pressed", my.cats.has(name)));
     const left = data.topics.reduce((n, t) => n + (my.cats.has(t[2]) ? t[3] : 0), 0);
-    games.children[0].disabled = games.children[1].disabled = !my.cats.size;
+    for (const g of games.children) g.disabled = !my.cats.size;
     games.children[0].firstChild.textContent = my.cats.size && left < data.rounds ? "🔄" : "🤿";  // used up: starts over
   };
   levels.replaceChildren(...data.levels.map(([icon, name]) => card(icon, name, () => { my.level = name; refresh(); })));

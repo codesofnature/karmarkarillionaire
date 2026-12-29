@@ -45,13 +45,13 @@ TOPICS_ON = [c for c in CATEGORIES if c not in OFF_BY_DEFAULT]
 # Wordfish (w_...): seconds and guesses.
 LEVELS = {
     "Tide Pool": dict(icon="🐚", hard=1, seconds=60, tries=5, mult=0.6, floor=0, hint=True, typos=True,
-                      c_seconds=300, c_mistakes=6, c_groups=3, c_hints=2, c_close=True, w_seconds=300, w_tries=8),
+                      c_seconds=300, c_mistakes=6, c_groups=3, c_hints=2, c_close=True, w_seconds=300, w_tries=6),
     "Reef": dict(icon="🐠", hard=2, seconds=45, tries=4, mult=0.8, floor=0, hint=True, typos=True,
-                 c_seconds=240, c_mistakes=5, c_groups=3, c_hints=1, c_close=True, w_seconds=240, w_tries=7),
+                 c_seconds=240, c_mistakes=5, c_groups=3, c_hints=1, c_close=True, w_seconds=240, w_tries=6),
     "Deep": dict(icon="🐬", hard=3, seconds=30, tries=3, mult=1.0, floor=0, hint=True, typos=True,
                  c_seconds=240, c_mistakes=4, c_groups=4, c_hints=0, c_close=True, w_seconds=180, w_tries=6),
     "Abyss": dict(icon="🦑", hard=4, seconds=20, tries=2, mult=1.25, floor=100, hint=False, typos=True,
-                  c_seconds=150, c_mistakes=3, c_groups=4, c_hints=0, c_close=False, w_seconds=120, w_tries=6),
+                  c_seconds=150, c_mistakes=3, c_groups=4, c_hints=0, c_close=False, w_seconds=120, w_tries=5),
     "Trench": dict(icon="🌋", hard=5, seconds=12, tries=1, mult=1.5, floor=200, hint=False, typos=False,
                    c_seconds=90, c_mistakes=2, c_groups=4, c_hints=0, c_close=False, w_seconds=90, w_tries=5),
 }

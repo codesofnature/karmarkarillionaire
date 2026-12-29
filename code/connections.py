@@ -13,12 +13,9 @@ COLORS = ["#ffd166", "#7bdcb5", "#c9a7ff", "#ff9e80"]
 S = st.session_state
 
 
-MYTH = "Indian Mythology"
-
-
 def chosen():
-    """Mythology puzzles only when that topic is picked, and nothing else when it is the only one. The rest mix all topics."""
-    return [p for p in eng.puzzles() if (MYTH in S.cats if p.get("myth") else set(S.cats) != {MYTH})]
+    """The puzzles of the chosen topics."""
+    return [p for p in eng.puzzles() if set(p["cats"]) & set(S.cats)]
 
 
 def fresh():
