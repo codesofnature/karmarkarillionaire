@@ -9,9 +9,9 @@ import streamlit as st
 
 # After an update the server may still hold the old version of the other files in memory: then load them all again.
 HERE = Path(__file__).resolve().parent
-PARTS = ("engine", "look", "memory", "cards", "connections")
+PARTS = ("engine", "look", "memory", "cards", "connections", "menu", "wordfish")
 VERSION = [f.stat().st_mtime_ns for f in [HERE / f"{p}.py" for p in PARTS]
-           + [HERE.parent / "data" / f for f in ("questions.json", "connections.json")]]
+           + [HERE.parent / "data" / f for f in ("questions.json", "connections.json", "words.json")]]
 if any(p in sys.modules and getattr(sys.modules[p], "loaded_version", None) != VERSION for p in PARTS):
     for p in PARTS:
         sys.modules.pop(p, None)
@@ -21,15 +21,17 @@ import connections
 import engine as eng
 import look
 import memory
+import menu
+import wordfish
 
-for p in (cards, connections, eng, look, memory):
+for p in (cards, connections, eng, look, memory, menu, wordfish):
     p.loaded_version = VERSION
 
 st.set_page_config(page_title="Karmarkarillionaire", page_icon="🤿", layout="centered")
 S = st.session_state
 S.setdefault("screen", "home")
 S.setdefault("pick", "Deep")
-S.setdefault("cats", eng.TOPICS_ON)
+S.setdefault("visit", 0)
 memory.load()
 
 
@@ -45,12 +47,39 @@ def open_question():
     S.update(screen="play", tries=rules["tries"], wrong=[], deadline=time.time() + rules["seconds"])
 
 
+def choose():
+    """A game was picked on the start screen. What is used up starts over."""
+    sent = S.menu.go or {}
+    game, cats = sent.get("game"), [c for c in eng.CATEGORIES if c in sent.get("cats", [])]
+    if S.screen != "home" or sent.get("level") not in eng.LEVELS or (game in ("trivia", "connections") and not cats):
+        return
+    S.update(pick=sent["level"], cats=cats or S.cats, picked=S.get("picked") or set(cats) != set(S.cats))
+    if game == "trivia":
+        if len(eng.unseen(eng.questions(), cats, S.seen)) < eng.ROUNDS:
+            memory.forget("seen", [q["id"] for q in eng.questions() if q["category"] in cats])
+        start(eng.free_dive(eng.questions(), cats, S.pick, S.seen), "Free", S.pick)
+    elif game == "connections":
+        if not connections.fresh():
+            memory.forget("seen_puzzles", [p["id"] for p in connections.chosen()])
+        connections.start(S.pick)
+    elif game == "wordfish":
+        if not wordfish.fresh():
+            memory.forget("seen_words", [w["id"] for w in eng.words()])
+        wordfish.start(S.pick)
+    elif game == "daily" and daily_open():
+        start(eng.daily_dive(eng.questions(), S.pick, seen=S.seen), "Daily", S.pick)
+
+
+def daily_open():
+    return not eng.daily_result(eng.load_scores(), S.who) and len(eng.unseen(eng.questions(), eng.TOPICS_ON, S.seen)) >= eng.ROUNDS
+
+
 def finish_question(answer=None, base=0, reason=""):
     depth = eng.depth_of(base, S.level)
     if answer and not depth:
         base, reason = 0, "Too obvious"
     S.results.append({"answer": answer, "base": base, "depth": depth, "reason": reason})
-    S.screen = "reveal"
+    S.update(screen="reveal", shown=time.time())
 
 
 def next_question():
@@ -77,7 +106,7 @@ def max_depth():
 
 
 def go_home():
-    S.screen = "home"
+    S.update(screen="home", visit=S.visit + 1)
 
 
 def header(q):
@@ -85,40 +114,21 @@ def header(q):
     <span>{S.index + 1}/{len(S.questions)}</span><span>⚓ {total_depth():,} m</span></div>""")
 
 
-def keep(widget, value):
-    """Puts a remembered choice back in its widget after another screen was shown."""
-    if widget not in S:
-        S[widget] = value
-
-
 # ---------------------------------------------------------------- screens
 def home():
     """Difficulty and topics first, then the game. After that only the game is on screen."""
     look.paint()
     memory.sync()
+    left = {c: len(eng.unseen(eng.questions(), [c], S.seen)) for c in eng.CATEGORIES}
+    # A new player begins with one topic by chance, until they choose for themselves.
+    if "cats" not in S or (not S.get("picked") and sum(left[c] for c in S.cats) < eng.ROUNDS):
+        S.cats = eng.random_topic(eng.questions(), S.seen)
     look.title("Karmarkarillionaire")
-    keep("w_pick", S.pick)
-    S.pick = st.segmented_control("Difficulty", list(eng.LEVELS), key="w_pick", required=True, width="stretch", label_visibility="collapsed",
-                                  format_func=lambda k: f"{eng.LEVELS[k]['icon']} {k}")
-    keep("w_cats", S.cats)
-    S.cats = st.pills("Topics", list(eng.CATEGORIES), selection_mode="multi", key="w_cats", label_visibility="collapsed",
-                      format_func=lambda c: f"{eng.CATEGORIES[c]} {c}")
-    topic_ids = [q["id"] for q in eng.questions() if q["category"] in S.cats]
-    if not S.cats or len(set(topic_ids) - S.seen) >= eng.ROUNDS:
-        if st.button("🤿 Trivia dive", type="primary", width="stretch", disabled=not S.cats):
-            start(eng.free_dive(eng.questions(), S.cats, S.pick, S.seen), "Free", S.pick)
-            st.rerun()
-    else:
-        st.button("🤿 These topics are used up. Start over", width="stretch", on_click=memory.forget, args=(topic_ids,))
-    connections.home(S.pick)
-
-    done = eng.daily_result(eng.load_scores(), S.who)
-    if done:
+    menu.show(choose, id=f"{S.visit} {S.cats}", level=S.pick, cats=S.cats, rounds=eng.ROUNDS, daily=daily_open(),
+              levels=[[v["icon"], k] for k, v in eng.LEVELS.items()],
+              topics=[[icon, eng.SHORT.get(c, c), c, left[c]] for c, icon in eng.CATEGORIES.items()])
+    if done := eng.daily_result(eng.load_scores(), S.who):
         st.html(f'<div class="center">Today: <b>{done["depth"]:,} m</b> {done["grid"]} 🔥 {eng.streak(eng.load_scores(), S.who)}</div>')
-    elif len(eng.unseen(eng.questions(), eng.TOPICS_ON, S.seen)) >= eng.ROUNDS:
-        if st.button("Today's dive", type="tertiary", width="stretch"):
-            start(eng.daily_dive(eng.questions(), S.pick, seen=S.seen), "Daily", S.pick)
-            st.rerun()
 
 
 @st.fragment(run_every=1.0)
@@ -167,6 +177,14 @@ def play():
         st.rerun()
 
 
+@st.fragment(run_every=1.0)
+def move_on():
+    """When the time ran out, the next question comes by itself."""
+    if S.screen == "reveal" and time.time() - S.shown >= 3:
+        next_question()
+        st.rerun()
+
+
 def reveal():
     q, r = S.questions[S.index], S.results[-1]
     look.paint(total_depth(), max_depth(), gauge=True)
@@ -189,8 +207,8 @@ def reveal():
     n = len(ranked)
     sample = [ranked[i] for i in sorted({0, n // 3, 2 * n // 3, n - 1}) if i >= 0]
     look.rows((k, f"{eng.depth_of(v['depth'], S.level):,} m") for k, v in sample)
-    with st.expander("All answers"):
-        st.text(", ".join(k for k, _ in ranked))
+    if r["reason"] == "Out of air":
+        move_on()
 
 
 def end():
@@ -215,4 +233,10 @@ def puzzle():
     connections.screen(go_home)
 
 
-{"home": home, "play": play, "reveal": reveal, "end": end, "puzzle": puzzle}[S.screen]()
+def fish():
+    look.paint(wordfish.depth(), 1000 * eng.LEVELS[S.w_level]["mult"])
+    memory.sync()
+    wordfish.screen(go_home)
+
+
+{"home": home, "play": play, "reveal": reveal, "end": end, "puzzle": puzzle, "fish": fish}[S.screen]()

@@ -90,6 +90,7 @@ STYLE = """<style>
 @keyframes shake2 { 15%, 55% { transform: translateX(-11px) rotate(-1deg); } 35%, 75% { transform: translateX(11px) rotate(1deg); } }
 .wrong { background: #ff5d5d33; border-left: 4px solid #ff7b7b; border-radius: .5rem; padding: .6rem .9rem; }
 .center { text-align: center; font-size: 1.2rem; }
+.found { font-size: 2.4rem; font-weight: 800; letter-spacing: .18em; }
 .row { display: flex; justify-content: space-between; gap: 1rem; padding: .3rem 0; border-bottom: 1px solid #ffffff1f;
     animation: surface .5s ease-out backwards; animation-delay: calc(var(--i) * 70ms); }
 .row b { font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -110,7 +111,8 @@ STYLE = """<style>
     .stApp button { min-height: 44px; }
     .stApp input { font-size: 16px !important; } }
 @media (max-width: 640px) {
-    .block-container { padding: calc(1rem + env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) calc(2rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); }
+    .block-container { padding: calc(.8rem + env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) calc(.5rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); }
+    .title { margin: -1.7rem 0 -.4rem; }
     .bub:nth-last-child(-n+7) { display: none; }
     .swim { zoom: .75; }
     .danger { box-shadow: inset 0 0 60px 12px #ff3b3b; } }
@@ -174,7 +176,8 @@ def big(metres, stamp, start=0):
     el.textContent = from.toLocaleString("en-US") + " m";
     let t0; const step = t => {{ t0 ??= t; const k = Math.min(1, (t - t0) / 1100), e = 1 - (1 - k) ** 3;
       el.textContent = Math.round(from + (to - from) * e).toLocaleString("en-US") + " m"; if (k < 1) requestAnimationFrame(step); }};
-    requestAnimationFrame(step); }})()</script>""", unsafe_allow_javascript=True)
+    requestAnimationFrame(step);
+    setTimeout(() => {{ el.textContent = to.toLocaleString("en-US") + " m"; }}, 1500); }})()</script>""", unsafe_allow_javascript=True)
 
 
 def drop(icon="🤿"):

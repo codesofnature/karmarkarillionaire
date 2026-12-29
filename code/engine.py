@@ -11,35 +11,47 @@ from pathlib import Path
 DATA = Path(__file__).resolve().parent.parent / "data"
 QUESTIONS_FILE = DATA / "questions.json"
 PUZZLES_FILE = DATA / "connections.json"
+WORDS_FILE = DATA / "words.json"
 SCORES_FILE = DATA / "scores.json"
 ROUNDS = 7
 
 CATEGORIES = {
+    "Movies": "🎬",
+    "Movie Stars": "🌟",
+    "TV Shows": "📺",
+    "Music": "🎵",
+    "Sports": "🏆",
+    "Food & Drink": "🍕",
+    "Animals": "🐘",
+    "Books": "📚",
     "Science": "🧪",
     "Math": "📐",
     "Tech": "💻",
     "General Knowledge": "💡",
     "World Geography": "🌍",
+    "World History": "🏛️",
     "American History": "🦅",
     "Indian Mythology": "🪷",
 }
+SHORT = {"General Knowledge": "General", "World Geography": "Geography", "American History": "US History", "Indian Mythology": "Mythology"}
 OFF_BY_DEFAULT = ("Indian Mythology",)  # played only when someone picks it
 TOPICS_ON = [c for c in CATEGORIES if c not in OFF_BY_DEFAULT]
 
-# The five levels, for both games. hard: which questions and puzzles (1 easy to 5 hard) are picked first.
+# The five levels, for all games. hard: which questions and puzzles (1 easy to 5 hard) are picked first.
 # Trivia: seconds and guesses per question, depth multiplier, floor (more obvious answers score nothing).
 # Connections (c_...): seconds, mistakes allowed, number of groups, theme hints, "one word away" messages.
+# Wordfish (w_...): seconds and guesses.
 LEVELS = {
     "Tide Pool": dict(icon="🐚", hard=1, seconds=60, tries=5, mult=0.6, floor=0, hint=True, typos=True,
-                      c_seconds=300, c_mistakes=6, c_groups=3, c_hints=2, c_close=True),
+                      c_seconds=300, c_mistakes=6, c_groups=3, c_hints=2, c_close=True, w_seconds=300, w_tries=8),
     "Reef": dict(icon="🐠", hard=2, seconds=45, tries=4, mult=0.8, floor=0, hint=True, typos=True,
-                 c_seconds=240, c_mistakes=5, c_groups=3, c_hints=1, c_close=True),
+                 c_seconds=240, c_mistakes=5, c_groups=3, c_hints=1, c_close=True, w_seconds=240, w_tries=7),
     "Deep": dict(icon="🐬", hard=3, seconds=30, tries=3, mult=1.0, floor=0, hint=True, typos=True,
-                 c_seconds=240, c_mistakes=4, c_groups=4, c_hints=0, c_close=True),
+                 c_seconds=240, c_mistakes=4, c_groups=4, c_hints=0, c_close=True, w_seconds=180, w_tries=6),
     "Abyss": dict(icon="🦑", hard=4, seconds=20, tries=2, mult=1.25, floor=100, hint=False, typos=True,
-                  c_seconds=150, c_mistakes=3, c_groups=4, c_hints=0, c_close=False),
+                  c_seconds=150, c_mistakes=3, c_groups=4, c_hints=0, c_close=False, w_seconds=120, w_tries=6),
     "Trench": dict(icon="🌋", hard=5, seconds=12, tries=1, mult=1.5, floor=200, hint=False, typos=False,
-                   c_seconds=90, c_mistakes=2, c_groups=4, c_hints=0, c_close=False),
+                   c_seconds=90, c_mistakes=2, c_groups=4, c_hints=0, c_close=False, w_seconds=90, w_tries=5),
 }
 
 # (minimum average metres per question, title, emoji, message)
@@ -148,21 +160,17 @@ def unseen(questions, categories, seen):
 
 
 def daily_dive(questions, level, day=None, seen=()):
-    """Seven questions a day, the same for everyone on a level: one per topic plus a wildcard.
-    Each topic goes through its questions day by day; one that this diver already had is swapped for a new one."""
+    """Seven questions a day, the same for everyone on a level, each from another topic. The topics take turns, and each goes
+    through its questions one by one; a question that this diver already had is swapped for a new one."""
     day = (day or date.today()).toordinal()
     target = LEVELS[level]["hard"]
-    rng = random.Random(f"daily {level}")
-    picks, rest = [], []
-    for c in TOPICS_ON:
-        deck = by_level([q for q in questions if q["category"] == c], target, rng)
-        main = deck[:30]
-        rest += deck[30:]
-        rng.shuffle(main)
-        picks.append(main[day % len(main)])
-    wild = by_level(rest, target, rng)[:60]
-    rng.shuffle(wild)
-    picks.append(wild[day % len(wild)])
+    picks = []
+    for turn in range(day * ROUNDS, day * ROUNDS + ROUNDS):
+        topic = TOPICS_ON[turn % len(TOPICS_ON)]
+        rng = random.Random(f"daily {level} {topic}")
+        deck = by_level([q for q in questions if q["category"] == topic], target, rng)[:40]
+        rng.shuffle(deck)
+        picks.append(deck[turn // len(TOPICS_ON) % len(deck)])
 
     for i, q in enumerate(picks):
         if q["id"] in seen:
@@ -173,17 +181,40 @@ def daily_dive(questions, level, day=None, seen=()):
     return picks
 
 
+def random_topic(questions, seen=()):
+    """One topic to begin with, that still has enough new questions."""
+    left = [c for c in TOPICS_ON if len(unseen(questions, [c], seen)) >= ROUNDS]
+    return [random.choice(left or TOPICS_ON)]
+
+
+KINDS = ("starts with", "start with", "movie with", "directed by", "character", "prime", "multiple", "divides", "digits", "square", "capital",
+         "border", "coast", "country", "state", "president", "element", "won the", "language", "city", "temple", "book", "sport")
+
+
+def kind_of(q):
+    """What sort of question it is, so that alike ones don't come together."""
+    return next((k for k in KINDS if re.search(k, q["prompt"])), q["id"])
+
+
 def free_dive(questions, categories, level, seen=()):
-    """Random new questions that suit the level, spread evenly over the chosen topics."""
+    """Seven new questions that suit the level, spread over the chosen topics, in a new mix every time:
+    now and then one from a neighbouring level, and of each kind of question as few as possible."""
     target = LEVELS[level]["hard"]
     picks, cats = [], list(categories)
     random.shuffle(cats)
     for i in range(ROUNDS):
         fresh = [q for q in unseen(questions, categories, seen) if q not in picks]
         same = [q for q in fresh if q["category"] == cats[i % len(cats)]]
-        picks.append(by_level(same or fresh, target)[0])
-    random.shuffle(picks)
-    return picks
+        used = [kind_of(p) for p in picks]
+        picks.append(min(same or fresh, key=lambda q: (used.count(kind_of(q)) + abs(q["hard"] - target) + 1.4 * random.random())))
+    return mixed(picks)
+
+
+def mixed(picks):
+    """In a random order in which neighbours differ in topic and kind, as far as that is possible."""
+    def alike(order):
+        return sum((a["category"] == b["category"]) + (kind_of(a) == kind_of(b)) for a, b in zip(order, order[1:]))
+    return min((random.sample(picks, len(picks)) for _ in range(40)), key=alike)
 
 
 def depth_of(base, level):
@@ -250,3 +281,8 @@ def questions():
 @lru_cache(maxsize=1)
 def puzzles():
     return json.loads(PUZZLES_FILE.read_text(encoding="utf-8"))
+
+
+@lru_cache(maxsize=1)
+def words():
+    return json.loads(WORDS_FILE.read_text(encoding="utf-8"))

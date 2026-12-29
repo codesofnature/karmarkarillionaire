@@ -8,7 +8,6 @@ import streamlit as st
 import cards
 import engine as eng
 import look
-import memory
 
 COLORS = ["#ffd166", "#7bdcb5", "#c9a7ff", "#ff9e80"]
 S = st.session_state
@@ -97,14 +96,6 @@ def submit(guess):
         S.c_note = "One away!" if max(match) == 3 and rules["c_close"] else "Not a group"
         if S.c_slips >= rules["c_mistakes"]:
             finish("lost")
-
-
-# ---------------------------------------------------------------- the button on the home screen
-def home(level):
-    if fresh() or not S.cats:
-        st.button("🔗 Connections", type="primary", width="stretch", disabled=not S.cats, on_click=start, args=(level,))
-    else:
-        st.button("🔗 All puzzles played. Start over", width="stretch", on_click=memory.forget, args=([p["id"] for p in chosen()], True))
 
 
 # ---------------------------------------------------------------- the puzzle screen
