@@ -12,17 +12,47 @@ import engine as eng
 S = st.session_state
 
 
+# Runs in the player's browser. Streamlit's cloud keeps a site's own cookies to itself, so the browser reads them
+# here and sends "who.round.questions.puzzles" whenever it remembers something that the game does not know yet.
+KEEPER = """
+export default function ({ data, setStateValue }) {
+  const keep = "; path=/; max-age=31536000; SameSite=Lax", big = h => BigInt("0x" + h);
+  const read = r => (document.cookie.match(r) || [])[1];
+  const who = read(/(?:^|; )diver=([0-9a-f]{32})(?:;|$)/) || data.who;
+  const old = (read(/(?:^|; )seen=(\\d{1,6}\\.[0-9a-f]{1,600}\\.[0-9a-f]{1,600})(?:;|$)/) || "0.0.0").split(".");
+  let round = data.round, q = big(data.q), p = big(data.p);
+  if (+old[0] > round) { round = +old[0]; q = big(old[1]); p = big(old[2]); }
+  else if (+old[0] === round) { q |= big(old[1]); p |= big(old[2]); }
+  const seen = [round, q.toString(16), p.toString(16)].join(".");
+  document.cookie = "diver=" + who + keep;
+  document.cookie = "seen=" + seen + keep;
+  const all = who + "." + seen;
+  if (all !== [data.who, data.round, data.q, data.p].join(".") && window.karmaSent !== all) {
+    window.karmaSent = all;
+    setStateValue("kept", all);
+  }
+}
+"""
+
+
 def load():
-    """Once per visit: who this browser is and what it has already seen."""
-    if "who" in S:
+    """Once per visit. Until the browser has answered, this is a new player."""
+    if "who" not in S:
+        # A random number kept in the browser, so two visitors with the same name don't share a daily dive.
+        S.update(who=uuid.uuid4().hex, seen_round=0, seen=set(), seen_puzzles=set(), kept="")
+
+
+def absorb(kept):
+    """What the browser remembers from earlier visits, or from another tab."""
+    m = re.fullmatch(r"([0-9a-f]{32})\.(\d{1,6})\.([0-9a-f]{1,600})\.([0-9a-f]{1,600})", kept or "")
+    if not m or kept == S.kept:
         return
-    # A random number kept in this browser, so two visitors with the same name don't share a daily dive.
-    kept = st.context.cookies.get("diver", "")
-    S.who = kept if re.fullmatch(r"[0-9a-f]{32}", kept) else uuid.uuid4().hex
-    m = re.fullmatch(r"(\d{1,6})\.([0-9a-f]{1,600})\.([0-9a-f]{1,600})", st.context.cookies.get("seen", ""))
-    S.seen_round = int(m[1]) if m else 0
-    S.seen = _ids(int(m[2], 16), eng.questions()) if m else set()
-    S.seen_puzzles = _ids(int(m[3], 16), eng.puzzles()) if m else set()
+    S.kept, S.who, n = kept, m[1], int(m[2])
+    questions, puzzles = _ids(int(m[3], 16), eng.questions()), _ids(int(m[4], 16), eng.puzzles())
+    if n > S.seen_round:
+        S.update(seen_round=n, seen=questions, seen_puzzles=puzzles)
+    elif n == S.seen_round:
+        S.update(seen=S.seen | questions, seen_puzzles=S.seen_puzzles | puzzles)
 
 
 def _ids(bits, items):
@@ -42,15 +72,8 @@ def forget(ids, puzzles=False):
     S.seen_round += 1
 
 
-def save():
-    """Writes the cookies. Another tab may have shown other questions meanwhile, so what it saved is kept too."""
-    q, p = _hex(S.seen, eng.questions()), _hex(S.seen_puzzles, eng.puzzles())
-    st.html(f"""<script>(() => {{
-    const keep = "; path=/; max-age=31536000; SameSite=Lax", big = h => BigInt("0x" + h);
-    document.cookie = "diver={S.who}" + keep;
-    const old = document.cookie.match(/(?:^|; )seen=(\\d+)\\.([0-9a-f]+)\\.([0-9a-f]+)/);
-    let q = big("{q}"), p = big("{p}");
-    if (old && +old[1] > {S.seen_round}) return;
-    if (old && +old[1] === {S.seen_round}) {{ q |= big(old[2]); p |= big(old[3]); }}
-    document.cookie = "seen={S.seen_round}." + q.toString(16) + "." + p.toString(16) + keep;
-    }})()</script>""", unsafe_allow_javascript=True)
+def sync():
+    """On every screen: tells the browser what was shown, and learns what it remembers."""
+    data = {"who": S.who, "round": S.seen_round, "q": _hex(S.seen, eng.questions()), "p": _hex(S.seen_puzzles, eng.puzzles())}
+    keeper = st.components.v2.component("karmarkarillionaire_memory", js=KEEPER)
+    absorb(keeper(key="memory", data=data, on_kept_change=lambda: None).kept)

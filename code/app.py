@@ -96,7 +96,7 @@ def keep(widget, value):
 # ---------------------------------------------------------------- screens
 def home():
     look.paint()
-    memory.save()
+    memory.sync()
     look.title("Karmarkarillionaire")
     keep("w_pick", S.pick)
     S.pick = st.segmented_control("Difficulty, for both games", list(eng.LEVELS), key="w_pick", required=True, width="stretch",
@@ -195,7 +195,7 @@ def clock():
 def play():
     q, rules = S.questions[S.index], eng.LEVELS[S.level]
     look.paint(total_depth(), max_depth(), gauge=True)
-    memory.save()
+    memory.sync()
     header(q)
     hint = f'<div class="hint">{escape(q["hint"])}</div>' if rules["hint"] else ""
     st.html(f'<div class="prompt">{escape(q["prompt"])}</div>{hint}')
@@ -277,7 +277,7 @@ def end():
 
 def puzzle():
     look.paint(connections.depth(), 1000 * eng.LEVELS[S.c_level]["mult"])
-    memory.save()
+    memory.sync()
     connections.screen(go_home)
 
 
