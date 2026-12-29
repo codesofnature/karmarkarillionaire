@@ -17,8 +17,8 @@ STYLE = """<style>
 .stApp { isolation: isolate; transition: --f 2.2s cubic-bezier(.3, 0, .2, 1);
     background: linear-gradient(hsl(calc(195 + 45 * var(--f)) calc(78% - 18% * var(--f)) calc(32% - 24% * var(--f))),
                                 hsl(calc(222 + 28 * var(--f)) 65% calc(13% - 10% * var(--f)))); }
-[data-testid="stHeader"] { background: transparent; }
-.block-container { max-width: 720px; padding-top: 3rem; }
+[data-testid="stHeader"], [data-testid="InputInstructions"] { display: none; }
+.block-container { max-width: 720px; padding-top: 2rem; }
 
 /* ---- the ocean: --f is how deep we are, from 0 to 1 */
 .sea { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
@@ -60,12 +60,14 @@ STYLE = """<style>
 .title { font-size: clamp(1.7rem, 8.5vw, 4rem); font-weight: 800; line-height: 1.1; text-align: center; color: #ffd166; }
 .title span { display: inline-block; animation: wave 3.4s ease-in-out infinite; animation-delay: calc(var(--i) * 90ms); }
 @keyframes wave { 0%, 40%, 100% { transform: none; } 20% { transform: translateY(-.13em) rotate(-2deg); } }
-.sub { text-align: center; font-size: 1.15rem; margin-top: .6rem; }
 .top { display: flex; justify-content: space-between; gap: 1rem; font-weight: 600; }
 .prompt { font-size: clamp(1.5rem, 5vw, 2.2rem); font-weight: 700; line-height: 1.2; margin: 1.2rem 0 .4rem; text-wrap: balance;
     animation: surface .7s cubic-bezier(.2, 1.3, .4, 1) backwards; }
 @keyframes surface { from { transform: translateY(46px) scale(.94); opacity: 0; } }
 .hint { color: #b9dcea; }
+.hint summary { display: inline-block; list-style: none; cursor: pointer; padding: .2rem .6rem .2rem 0; font-size: 1.3rem; }
+.hint summary::-webkit-details-marker { display: none; }
+.asked { font-weight: 700; margin-top: .6rem; }
 .bar { height: 12px; border-radius: 6px; background: #ffffff22; overflow: hidden; }
 .bar i { display: block; height: 100%; background: #ffd166; transform-origin: left; animation: air linear forwards; }
 @keyframes air { from { transform: scaleX(1); } 75% { background: #ffd166; } to { transform: scaleX(0); background: #ff5d5d; } }
@@ -103,9 +105,10 @@ STYLE = """<style>
 /* ---- Connections */
 [class*="st-key-c_grid"] { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; perspective: 900px; }
 [class*="st-key-c_grid"] > div, [class*="st-key-c_grid"] .stButton, [class*="st-key-c_grid"] button { width: 100% !important; }
-[class*="st-key-c_grid"] button { min-height: 4.4rem; padding: .25rem; transition: transform .18s, box-shadow .18s; }
+[class*="st-key-c_grid"] button { min-height: 5rem; padding: .2rem; transition: transform .18s, box-shadow .18s; }
 @media (hover: hover) { [class*="st-key-c_grid"] button:hover { transform: translateY(-3px); } }
-[class*="st-key-c_grid"] button p { font-weight: 700; font-size: clamp(.62rem, 2.6vw, 1.02rem); overflow-wrap: anywhere; }
+[class*="st-key-c_grid"] button p { font-weight: 700; line-height: 1.12; font-size: min(1.5rem, calc(var(--cell) / (var(--len) * .62))); }
+[class*="st-key-c_grid"] { --cell: calc((min(100vw, 720px) - 2rem - 1.5rem) / 4 - 14px); }
 [class*="st-key-c_grid"] button[data-testid="stBaseButton-primary"] { box-shadow: 0 0 18px 2px #ffd16677; animation: float 1.1s ease-in-out infinite alternate; }
 @keyframes float { to { transform: translateY(-6px); } }
 @keyframes flip { from { transform: rotateY(95deg) scale(.7); opacity: 0; } }
@@ -116,13 +119,14 @@ STYLE = """<style>
 /* ---- phones: fingers need bigger buttons, Safari zooms in on text boxes under 16px, and fewer animals keep it smooth */
 .stApp button { touch-action: manipulation; }
 @media (pointer: coarse) {
-    .stApp button { min-height: 44px; }
-    .stApp [class*="st-key-c_grid"] button { min-height: 4.4rem; }
+    .stApp button:not([class*="st-key-c_grid"] button) { min-height: 44px; }
     .stApp input { font-size: 16px !important; } }
 @media (max-width: 640px) {
-    .block-container { padding: 2.6rem max(1rem, env(safe-area-inset-right)) calc(2rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); }
+    .block-container { padding: calc(1rem + env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) calc(2rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); }
     .bub:nth-last-child(-n+7), .weed:nth-of-type(2n) { display: none; }
     .swim { zoom: .75; }
+    [class*="st-key-c_grid"] { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem; --cell: calc((100vw - 2rem - .4rem) / 2 - 16px); }
+    [class*="st-key-c_grid"] button { min-height: 3.15rem; }
     .danger { box-shadow: inset 0 0 60px 12px #ff3b3b; } }
 @media (prefers-reduced-motion: reduce) {
     .sea *, .title span, .prompt, .big, .miss, .row, .group, .drop *, .burst *, .danger, .wrong, .gauge b,
@@ -208,7 +212,9 @@ def air(seconds, deadline, now):
 
 
 def clock_face(left, seconds, hearts):
-    low, s = left <= max(4, seconds * .15), max(0, math.ceil(left))
+    """Below zero it counts the time over, calmly."""
+    over, s = left < 0, math.ceil(abs(left))
+    low = not over and left <= max(4, seconds * .15)
     shown = f"{s // 60}:{s % 60:02}" if seconds > 60 else f"{s}s"
-    st.html(f'<div class="clock{" low" if low else ""}">🫧 {shown} of air &nbsp; {"❤️" * hearts}</div>'
+    st.html(f'<div class="clock{" low" if low else ""}">{"⏱️ +" if over else "🫧 "}{shown} &nbsp; {"❤️" * hearts}</div>'
             + ('<div class="danger" aria-hidden="true"></div>' if low else ""))
