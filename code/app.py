@@ -1,7 +1,5 @@
 """Karmarkarillionaire: a deep-sea trivia dive. Run with: streamlit run code/app.py"""
-import re
 import time
-import uuid
 from datetime import date
 from html import escape
 
@@ -9,72 +7,35 @@ import streamlit as st
 
 import connections
 import engine as eng
+import look
+import memory
 
 st.set_page_config(page_title="Karmarkarillionaire", page_icon="🤿", layout="centered")
 S = st.session_state
 S.setdefault("screen", "home")
-S.setdefault("seen", [])
 S.setdefault("name", "Diver")
-if "who" not in S:
-    # A random number kept in this browser, so two visitors with the same name don't share a daily dive.
-    kept = st.context.cookies.get("diver", "")
-    S.who = kept if re.fullmatch(r"[0-9a-f]{32}", kept) else uuid.uuid4().hex
-
-
-# ---------------------------------------------------------------- look
-def paint(total=0, limit=7000, gauge=False):
-    f = min(1.0, total / limit)
-    top = f"hsl({195 + 45 * f:.0f} {75 - 15 * f:.0f}% {30 - 20 * f:.0f}%)"
-    bottom = f"hsl({225 + 25 * f:.0f} 65% {11 - 7 * f:.0f}%)"
-    st.html(f"""<style>
-    .stApp {{ background: linear-gradient({top}, {bottom}) fixed; }}
-    [data-testid="stHeader"] {{ background: transparent; }}
-    .block-container {{ max-width: 720px; padding-top: 3rem; }}
-    .title {{ font-size: clamp(1.7rem, 8.5vw, 4rem); font-weight: 800; line-height: 1; text-align: center; color: #ffd166; }}
-    .sub {{ text-align: center; font-size: 1.15rem; margin-top: .6rem; }}
-    .top {{ display: flex; justify-content: space-between; gap: 1rem; font-weight: 600; }}
-    .prompt {{ font-size: clamp(1.5rem, 5vw, 2.2rem); font-weight: 700; line-height: 1.2; margin: 1.2rem 0 .4rem; text-wrap: balance; }}
-    .hint {{ color: #b9dcea; }}
-    .bar {{ height: 12px; border-radius: 6px; background: #ffffff22; overflow: hidden; }}
-    .bar i {{ display: block; height: 100%; background: #ffd166; transform-origin: left; animation: air linear forwards; }}
-    @keyframes air {{ from {{ transform: scaleX(1); }} 75% {{ background: #ffd166; }} to {{ transform: scaleX(0); background: #ff5d5d; }} }}
-    .clock {{ font-size: 1.1rem; font-weight: 700; font-variant-numeric: tabular-nums; }}
-    .big {{ font-size: clamp(3rem, 14vw, 5rem); font-weight: 800; line-height: 1; text-align: center; color: #ffd166;
-            animation: sink .6s ease-out; }}
-    .miss {{ color: #ff9d9d; }}
-    @keyframes sink {{ from {{ transform: translateY(-60px); opacity: 0; }} }}
-    .center {{ text-align: center; font-size: 1.2rem; }}
-    .row {{ display: flex; justify-content: space-between; gap: 1rem; padding: .3rem 0; border-bottom: 1px solid #ffffff1f; }}
-    .row b {{ font-variant-numeric: tabular-nums; white-space: nowrap; }}
-    .gauge {{ position: fixed; left: max(24px, calc(50vw - 470px)); top: 14vh; height: 72vh; width: 6px; border-radius: 3px; background: #ffffff22; }}
-    .gauge span {{ position: absolute; left: -17px; font-size: 2rem; top: calc({f * 100:.1f}% - 20px); transition: top 1s; }}
-    .gauge em {{ position: absolute; left: 20px; font-style: normal; font-size: .85rem; color: #b9dcea; white-space: nowrap; }}
-    @media (max-width: 1000px) {{ .gauge {{ display: none; }} }}
-    @media (prefers-reduced-motion: reduce) {{ .big {{ animation: none; }} }}
-    </style>""")
-    if gauge:
-        st.html(f"""<div class="gauge" aria-hidden="true"><em style="top:-10px">0 m</em>
-        <em style="top:calc(50% - 10px)">{limit // 2:,} m</em><em style="bottom:-10px">{limit:,} m</em><span>🤿</span></div>""")
-
-
-def rows(items):
-    st.html("".join(f'<div class="row"><span>{escape(str(a))}</span><b>{escape(str(b))}</b></div>' for a, b in items))
+S.setdefault("pick", "Deep")
+S.setdefault("cats", eng.TOPICS_ON)
+memory.load()
 
 
 # ---------------------------------------------------------------- flow
 def start(questions, mode, level):
     S.update(questions=questions, mode=mode, level=level, results=[], index=0, player=S.name.strip()[:16] or "Diver",
              dive_date=date.today().isoformat(), dive_id=time.time_ns())
-    S.seen = (S.seen + [q["id"] for q in questions])[-28:]
     open_question()
 
 
 def open_question():
-    S.update(screen="play", tries=eng.TRIES, wrong=[], deadline=time.time() + eng.LEVELS[S.level][0])
+    S.seen = S.seen | {S.questions[S.index]["id"]}
+    rules = eng.LEVELS[S.level]
+    S.update(screen="play", tries=rules["tries"], wrong=[], deadline=time.time() + rules["seconds"])
 
 
 def finish_question(answer=None, base=0, reason=""):
-    depth = round(base * eng.LEVELS[S.level][1])
+    depth = eng.depth_of(base, S.level)
+    if answer and not depth:
+        base, reason = 0, f"Correct, but too obvious to count in the {S.level}."
     S.results.append({"answer": answer, "base": base, "depth": depth, "reason": reason})
     S.screen = "reveal"
 
@@ -100,7 +61,7 @@ def grid():
 
 
 def max_depth():
-    return round(eng.ROUNDS * 1000 * eng.LEVELS[S.level][1])
+    return round(eng.ROUNDS * 1000 * eng.LEVELS[S.level]["mult"])
 
 
 def go_home():
@@ -112,23 +73,41 @@ def header(q):
     <span>Dive {S.index + 1} of {len(S.questions)}</span><span>⚓ {total_depth():,} m</span></div>""")
 
 
+def keep(widget, value):
+    """Puts a remembered choice back in its widget after another screen was shown."""
+    if widget not in S:
+        S[widget] = value
+
+
 # ---------------------------------------------------------------- screens
 def home():
-    paint()
-    st.html(f"""<script>document.cookie = "diver={S.who}; path=/; max-age=31536000; SameSite=Lax";</script>""",
-            unsafe_allow_javascript=True)
-    st.html('<div class="title">Karmarkarillionaire</div>')
+    look.paint()
+    memory.save()
+    look.title("Karmarkarillionaire")
+    keep("w_pick", S.pick)
+    S.pick = st.segmented_control("Difficulty, for both games", list(eng.LEVELS), key="w_pick", required=True, width="stretch",
+                                  format_func=lambda k: f"{eng.LEVELS[k]['icon']} {k}")
     trivia, links = st.tabs(["🤿 Trivia dive", "🔗 Connections"])
     with trivia:
         trivia_home()
     with links:
-        connections.render()
+        connections.home(S.pick)
+
+
+def level_text(k):
+    v = eng.LEVELS[k]
+    questions = {1: "The easiest questions", 2: "Easy questions", 3: "Medium questions", 4: "Hard questions", 5: "The hardest questions"}[v["hard"]]
+    text = f"**{v['icon']} {k}:** {questions}, **{v['seconds']} seconds** and {v['tries']} {'guesses' if v['tries'] > 1 else 'guess'} each, depth x{v['mult']:g}."
+    if not v["hint"]:
+        text += f" No hints{'' if v['typos'] else ', no typos forgiven'}, and very obvious answers score nothing."
+    return text
 
 
 def trivia_home():
     st.html("""<div class="sub">Name something correct. Name something <b>rare</b>.<br>The rarer your answer, the deeper you dive.</div>""")
-    # A separate widget key keeps the name when this screen is not on display.
-    S.name = st.text_input("Your diver name", value=S.name, max_chars=16)
+    st.markdown(level_text(S.pick))
+    keep("w_name", S.name)
+    S.name = st.text_input("Your diver name", key="w_name", max_chars=16)
     name = S.name.strip() or "Diver"
     scores = eng.load_scores()
     done = eng.daily_result(scores, name, who=S.who)
@@ -138,29 +117,40 @@ def trivia_home():
         st.success(f"Today's dive is done, {name}: **{done['depth']:,} m** {done['grid']}  \n"
                    f"🔥 {days}-day streak. New questions tomorrow!")
     else:
-        st.button("🤿 Start today's dive", type="primary", width="stretch",
-                  on_click=start, args=(eng.daily_dive(eng.questions()), "Daily", "Deep"))
-        st.caption("Seven questions, 25 seconds each, the same for everyone today. One try a day.")
+        if st.button("🤿 Start today's dive", type="primary", width="stretch",
+                     disabled=len(eng.unseen(eng.questions(), eng.TOPICS_ON, S.seen)) < eng.ROUNDS):
+            start(eng.daily_dive(eng.questions(), S.pick, seen=S.seen), "Daily", S.pick)
+            st.rerun()
+        st.caption("Seven questions, one from each topic and a wildcard. One try a day, at the difficulty you picked.")
 
     with st.container(border=True):
         st.markdown("#### Free dive: play as much as you like")
-        cats = st.pills("Topics", list(eng.CATEGORIES), selection_mode="multi", default=list(eng.CATEGORIES),
-                        format_func=lambda c: f"{eng.CATEGORIES[c]} {c}")
-        level = st.segmented_control("Difficulty", list(eng.LEVELS), default="Deep", required=True,
-                                     format_func=lambda k: f"{k} · {eng.LEVELS[k][0]}s · x{eng.LEVELS[k][1]:g}")
-        if st.button("Free dive", width="stretch", disabled=not cats, icon=":material/waves:"):
-            start(eng.free_dive(eng.questions(), cats, S.seen), "Free", level)
+        keep("w_cats", S.cats)
+        S.cats = cats = st.pills("Topics", list(eng.CATEGORIES), selection_mode="multi", key="w_cats",
+                                 format_func=lambda c: f"{eng.CATEGORIES[c]} {c}")
+        fresh = len(eng.unseen(eng.questions(), cats, S.seen))
+        if st.button("Free dive", width="stretch", disabled=fresh < eng.ROUNDS, icon=":material/waves:"):
+            start(eng.free_dive(eng.questions(), cats, S.pick, S.seen), "Free", S.pick)
             st.rerun()
         if not cats:
             st.caption("Pick at least one topic.")
+        elif fresh >= eng.ROUNDS:
+            st.caption(f"{fresh} questions here that you haven't had yet. No question ever comes back.")
+        else:
+            st.warning("You have had nearly every question in these topics. Pick another topic, or start these over.")
+            st.button("Start these topics over", on_click=memory.forget,
+                      args=([q["id"] for q in eng.questions() if q["category"] in cats],))
 
     with st.expander("How to play"):
-        st.markdown(f"""
+        st.markdown("""
 - Type **one** answer that fits the prompt and press **Enter**.
-- Obvious answers barely get you wet. Obscure ones sink you up to **1,000 m**.
-- You get **{eng.TRIES} guesses** per question. Small typos are forgiven.
+- Obvious answers barely get you wet. Obscure ones sink you up to **1,000 m**, times the depth of your level.
 - Run out of air or guesses and that dive scores 0 m.
-- Not sure of a rare one? A safe answer beats no answer.""")
+- Not sure of a rare one? A safe answer beats no answer.
+- A question you have seen never comes back in this browser.""")
+        st.table([{"Level": f"{v['icon']} {k}", "Air": f"{v['seconds']} s", "Guesses": str(v["tries"]), "Depth": f"x{v['mult']:g}",
+                   "Hints": "yes" if v["hint"] else "no", "Scores from": f"{v['floor']} m" if v["floor"] else "any answer"}
+                  for k, v in eng.LEVELS.items()])
     with st.expander("Leaderboard"):
         tabs = st.tabs(["Today's dive", "Best free dives"])
         today = date.today().isoformat()
@@ -168,11 +158,15 @@ def trivia_home():
                   [s for s in scores if s["mode"] == "Free"])
         for tab, board in zip(tabs, boards):
             with tab:
-                board = sorted(board, key=lambda s: -s["depth"])[:10]
-                if board:
-                    rows((f"{i}. {s['name']}  {s['grid']}", f"{s['depth']:,} m") for i, s in enumerate(board, 1))
-                else:
-                    st.caption("No dives yet. Be the first!")
+                leaderboard(board)
+
+
+def leaderboard(board):
+    board = sorted(board, key=lambda s: -s["depth"])[:10]
+    if board:
+        look.rows((f"{i}. {s['name']}  {s['grid']}  {s.get('level', '')}", f"{s['depth']:,} m") for i, s in enumerate(board, 1))
+    else:
+        st.caption("No dives yet. Be the first!")
 
 
 @st.fragment(run_every=1.0)
@@ -181,34 +175,37 @@ def clock():
     if S.screen == "play" and left <= 0:
         finish_question(reason="You ran out of air!")
         st.rerun()
-    st.html(f'<div class="clock">🫧 {max(0, int(left + .99))}s of air &nbsp; {"❤️" * S.tries}</div>')
+    look.clock_face(left, eng.LEVELS[S.level]["seconds"], S.tries)
 
 
 def play():
-    q = S.questions[S.index]
-    paint(total_depth(), max_depth(), gauge=True)
+    q, rules = S.questions[S.index], eng.LEVELS[S.level]
+    look.paint(total_depth(), max_depth(), gauge=True)
+    memory.save()
     header(q)
-    st.html(f'<div class="prompt">{escape(q["prompt"])}</div><div class="hint">{escape(q["hint"])}</div>')
-    seconds = eng.LEVELS[S.level][0]
-    # A negative delay keeps the bar in step with the real clock after a wrong guess.
-    used = seconds - (S.deadline - time.time())
-    st.html(f'<div class="bar"><i style="animation-duration:{seconds}s;animation-delay:-{used:.2f}s"></i></div>')
+    hint = f'<div class="hint">{escape(q["hint"])}</div>' if rules["hint"] else ""
+    st.html(f'<div class="prompt">{escape(q["prompt"])}</div>{hint}')
+    look.air(rules["seconds"], S.deadline, time.time())
     clock()
     with st.form(f"form_{S.dive_id}_{S.index}", clear_on_submit=True, border=False):
         guess = st.text_input("Your answer", placeholder="Type an answer, press Enter", max_chars=60, autocomplete="off")
         sent = st.form_submit_button("Dive!", type="primary", width="stretch")
     if S.wrong:
-        st.error("Not accepted: " + ", ".join(w.replace("*", "").replace("[", "(") for w in S.wrong))
+        shake = "shake" if len(S.wrong) % 2 else "shake2"
+        st.html(f'<div class="wrong" role="alert" style="animation:{shake} .6s">Not accepted: {escape(", ".join(S.wrong))}</div>')
     if st.button("Skip this one", type="tertiary"):
         finish_question(reason="You skipped this one.")
         st.rerun()
-    st.html(f"""<script>/* {S.index}-{len(S.wrong)} */
-    setTimeout(() => document.querySelector('.stTextInput input')?.focus(), 150);</script>""", unsafe_allow_javascript=True)
+    st.html(f"""<script>/* {S.dive_id}-{S.index}-{len(S.wrong)} */
+    setTimeout(() => {{ const box = document.querySelector('.stTextInput input'); if (!box) return;
+      // Phones would otherwise "correct" the answer.
+      for (const [k, v] of [["autocorrect", "off"], ["autocapitalize", "off"], ["spellcheck", "false"], ["enterkeyhint", "go"]]) box.setAttribute(k, v);
+      box.focus(); }}, 150);</script>""", unsafe_allow_javascript=True)
 
     if sent and guess.strip():
         if time.time() > S.deadline + 1:
             finish_question(reason="You ran out of air!")
-        elif found := eng.check_answer(q, guess):
+        elif found := eng.check_answer(q, guess, rules["typos"]):
             finish_question(*found)
         else:
             S.wrong.append(guess.strip())
@@ -220,16 +217,19 @@ def play():
 
 def reveal():
     q, r = S.questions[S.index], S.results[-1]
-    paint(total_depth(), max_depth(), gauge=True)
+    look.paint(total_depth(), max_depth(), gauge=True)
     header(q)
-    if r["answer"]:
+    if r["depth"]:
         cheer = ("Safe, but shallow." if r["base"] < 300 else "Nice and deep!" if r["base"] < 600
                  else "Wow, that's a rare one!" if r["base"] < 850 else "ABYSSAL! Hardly anyone says that!")
-        st.html(f'<div class="big">{r["depth"]:,} m</div><div class="center"><b>{escape(r["answer"])}</b><br>{cheer}</div>')
-        if r["base"] >= 850:
-            st.balloons()
+        if r["base"] >= 600:
+            look.burst("💎🐚⭐🫧" if r["base"] >= 850 else "🫧🐚")
+        look.drop("🤿")
+        look.big(r["depth"], f"{S.dive_id}{S.index}")
+        st.html(f'<div class="center"><b>{escape(r["answer"])}</b><br>{cheer}</div>')
     else:
-        st.html(f'<div class="big miss">0 m</div><div class="center">{escape(r["reason"])}</div>')
+        said = f"<b>{escape(r['answer'])}</b><br>" if r["answer"] else ""
+        st.html(f'<div class="big miss">0 m</div><div class="center">{said}{escape(r["reason"])}</div>')
     last = S.index + 1 == len(S.questions)
     st.button("See your results" if last else "Next dive", type="primary", width="stretch", on_click=next_question,
               shortcut="Enter", key=f"next_{S.dive_id}_{S.index}")
@@ -238,24 +238,33 @@ def reveal():
     ranked = sorted(q["answers"].items(), key=lambda kv: kv[1]["depth"])
     n = len(ranked)
     sample = [ranked[i] for i in sorted({0, n // 4, n // 2, 3 * n // 4, n - 2, n - 1}) if i >= 0]
-    mult = eng.LEVELS[S.level][1]
-    rows((k, f"{round(v['depth'] * mult):,} m") for k, v in sample)
+    look.rows((k, f"{eng.depth_of(v['depth'], S.level):,} m") for k, v in sample)
     with st.expander(f"All {n} accepted answers"):
-        st.write(", ".join(k.replace("*", "\\*").replace("#", "\\#") for k, _ in ranked))
+        st.text(", ".join(k for k, _ in ranked))
 
 
 def end():
     total = total_depth()
-    paint(total, max_depth(), gauge=True)
-    title, emoji, message = eng.rank_for(total, eng.LEVELS[S.level][1])
-    st.html(f"""<div class="center">{escape(S.player)}, you reached</div><div class="big">{total:,} m</div>
-    <div class="center"><b>{emoji} {title}</b><br>{message}</div>""")
-    rows((f"{eng.square(r['base'])} {q['prompt']}: {r['answer'] or '(no answer)'}", f"{r['depth']:,} m")
-         for q, r in zip(S.questions, S.results))
-    label = f"Daily {S.dive_date}" if S.mode == "Daily" else f"Free dive ({S.level})"
+    look.paint(total, max_depth(), gauge=True)
+    title, emoji, message = eng.rank_for(total, eng.LEVELS[S.level]["mult"])
+    if total:
+        look.burst(f"{emoji}🫧⭐🐚")
+    look.drop(emoji)
+    st.html(f'<div class="center">{escape(S.player)}, you reached</div>')
+    look.big(total, f"{S.dive_id}end")
+    st.html(f'<div class="center"><b>{title}</b><br>{message}</div>')
+    look.rows((f"{eng.square(r['base'])} {q['prompt']}: {r['answer'] or '(no answer)'}", f"{r['depth']:,} m")
+              for q, r in zip(S.questions, S.results))
+    label = f"Daily {S.dive_date} ({S.level})" if S.mode == "Daily" else f"Free dive ({S.level})"
     st.caption("Copy this to challenge a friend:")
     st.code(f"Karmarkarillionaire 🤿 {label}\n{grid()} {total:,} m\n{emoji} {title}", language=None)
     st.button("Back to the surface", type="primary", width="stretch", on_click=go_home)
 
 
-{"home": home, "play": play, "reveal": reveal, "end": end}[S.screen]()
+def puzzle():
+    look.paint(connections.depth(), 1000 * eng.LEVELS[S.c_level]["mult"])
+    memory.save()
+    connections.screen(go_home)
+
+
+{"home": home, "play": play, "reveal": reveal, "end": end, "puzzle": puzzle}[S.screen]()

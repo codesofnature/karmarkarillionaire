@@ -10,21 +10,37 @@ from pathlib import Path
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 QUESTIONS_FILE = DATA / "questions.json"
+PUZZLES_FILE = DATA / "connections.json"
 SCORES_FILE = DATA / "scores.json"
 ROUNDS = 7
-TRIES = 3
 
 CATEGORIES = {
     "Science": "🧪",
     "Math": "📐",
     "Tech": "💻",
-    "General Knowledge": "🌍",
-    "Indian Mythology": "🪷",
+    "General Knowledge": "💡",
+    "World Geography": "🌍",
     "American History": "🦅",
+    "Indian Mythology": "🪷",
 }
+OFF_BY_DEFAULT = ("Indian Mythology",)  # played only when someone picks it
+TOPICS_ON = [c for c in CATEGORIES if c not in OFF_BY_DEFAULT]
 
-# name -> (seconds per question, depth multiplier)
-LEVELS = {"Reef": (45, 0.8), "Deep": (25, 1.0), "Abyss": (15, 1.25)}
+# The five levels, for both games. hard: which questions and puzzles (1 easy to 5 hard) are picked first.
+# Trivia: seconds and guesses per question, depth multiplier, floor (more obvious answers score nothing).
+# Connections (c_...): seconds, mistakes allowed, number of groups, theme hints, "one word away" messages.
+LEVELS = {
+    "Tide Pool": dict(icon="🐚", hard=1, seconds=60, tries=5, mult=0.6, floor=0, hint=True, typos=True,
+                      c_seconds=300, c_mistakes=6, c_groups=3, c_hints=2, c_close=True),
+    "Reef": dict(icon="🐠", hard=2, seconds=45, tries=4, mult=0.8, floor=0, hint=True, typos=True,
+                 c_seconds=240, c_mistakes=5, c_groups=3, c_hints=1, c_close=True),
+    "Deep": dict(icon="🐬", hard=3, seconds=30, tries=3, mult=1.0, floor=0, hint=True, typos=True,
+                 c_seconds=240, c_mistakes=4, c_groups=4, c_hints=0, c_close=True),
+    "Abyss": dict(icon="🦑", hard=4, seconds=20, tries=2, mult=1.25, floor=100, hint=False, typos=True,
+                  c_seconds=150, c_mistakes=3, c_groups=4, c_hints=0, c_close=False),
+    "Trench": dict(icon="🌋", hard=5, seconds=12, tries=1, mult=1.5, floor=200, hint=False, typos=False,
+                   c_seconds=90, c_mistakes=2, c_groups=4, c_hints=0, c_close=False),
+}
 
 # (minimum average metres per question, title, emoji, message)
 RANKS = [
@@ -75,8 +91,8 @@ def _numerals(text):
     return re.findall(r"\d+|\b[ivx]+\b", text.lower())
 
 
-def check_answer(question, guess):
-    """Returns (answer name, depth), or None when the guess is wrong."""
+def check_answer(question, guess, typos=True):
+    """Returns (answer name, depth), or None when the guess is wrong. typos=False wants the right spelling."""
     ignore = question.get("ignore_words", ())
     g = normalize(guess, ignore)
     if not g:
@@ -99,6 +115,8 @@ def check_answer(question, guess):
     for k, _, name in keyed:
         if k == gk:
             return hit(name)
+    if not typos:
+        return None
 
     # Forgive small typos, but only when they point to a single answer.
     best, names = 3, set()
@@ -118,25 +136,60 @@ def check_answer(question, guess):
 
 
 # ---------------------------------------------------------------- dives
-def daily_dive(questions, day=None):
-    """Everyone gets the same seven questions on the same date: one per category plus a wildcard."""
-    rng = random.Random((day or date.today()).isoformat())
-    picks = [rng.choice([q for q in questions if q["category"] == c]) for c in CATEGORIES]
-    picks.append(rng.choice([q for q in questions if q not in picks]))
-    rng.shuffle(picks)
+def by_level(items, target, rng=random, key="hard"):
+    """In random order, but the ones that suit the level come first."""
+    items = list(items)
+    rng.shuffle(items)
+    return sorted(items, key=lambda q: abs(q[key] - target))
+
+
+def unseen(questions, categories, seen):
+    return [q for q in questions if q["category"] in categories and q["id"] not in seen]
+
+
+def daily_dive(questions, level, day=None, seen=()):
+    """Seven questions a day, the same for everyone on a level: one per topic plus a wildcard.
+    Each topic goes through its questions day by day; one that this diver already had is swapped for a new one."""
+    day = (day or date.today()).toordinal()
+    target = LEVELS[level]["hard"]
+    rng = random.Random(f"daily {level}")
+    picks, rest = [], []
+    for c in TOPICS_ON:
+        deck = by_level([q for q in questions if q["category"] == c], target, rng)
+        main = deck[:30]
+        rest += deck[30:]
+        rng.shuffle(main)
+        picks.append(main[day % len(main)])
+    wild = by_level(rest, target, rng)[:60]
+    rng.shuffle(wild)
+    picks.append(wild[day % len(wild)])
+
+    for i, q in enumerate(picks):
+        if q["id"] in seen:
+            fresh = [f for f in unseen(questions, TOPICS_ON, seen) if f not in picks]
+            same = [f for f in fresh if f["category"] == q["category"]]
+            picks[i] = by_level(same or fresh, target)[0]
+    random.Random(day).shuffle(picks)
     return picks
 
 
-def free_dive(questions, categories, seen=()):
-    """Random dive, spread evenly over the chosen categories and avoiding recent questions."""
+def free_dive(questions, categories, level, seen=()):
+    """Random new questions that suit the level, spread evenly over the chosen topics."""
+    target = LEVELS[level]["hard"]
     picks, cats = [], list(categories)
     random.shuffle(cats)
     for i in range(ROUNDS):
-        pool = [q for q in questions if q["category"] == cats[i % len(cats)] and q not in picks]
-        fresh = [q for q in pool if q["id"] not in seen]
-        picks.append(random.choice(fresh or pool))
+        fresh = [q for q in unseen(questions, categories, seen) if q not in picks]
+        same = [q for q in fresh if q["category"] == cats[i % len(cats)]]
+        picks.append(by_level(same or fresh, target)[0])
     random.shuffle(picks)
     return picks
+
+
+def depth_of(base, level):
+    """Metres for an answer. The hardest levels pay nothing for the most obvious ones."""
+    rules = LEVELS[level]
+    return round(base * rules["mult"]) if base >= rules["floor"] else 0
 
 
 def rank_for(total, multiplier=1.0):
@@ -193,3 +246,8 @@ def streak(scores, name, who=""):
 @lru_cache(maxsize=1)
 def questions():
     return load_questions()
+
+
+@lru_cache(maxsize=1)
+def puzzles():
+    return json.loads(PUZZLES_FILE.read_text(encoding="utf-8"))
