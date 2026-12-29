@@ -9,19 +9,20 @@ import streamlit as st
 
 # After an update the server may still hold the old version of the other files in memory: then load them all again.
 HERE = Path(__file__).resolve().parent
-PARTS = ("engine", "look", "memory", "connections")
+PARTS = ("engine", "look", "memory", "cards", "connections")
 VERSION = [f.stat().st_mtime_ns for f in [HERE / f"{p}.py" for p in PARTS]
            + [HERE.parent / "data" / f for f in ("questions.json", "connections.json")]]
 if any(p in sys.modules and getattr(sys.modules[p], "loaded_version", None) != VERSION for p in PARTS):
     for p in PARTS:
         sys.modules.pop(p, None)
 
+import cards
 import connections
 import engine as eng
 import look
 import memory
 
-for p in (connections, eng, look, memory):
+for p in (cards, connections, eng, look, memory):
     p.loaded_version = VERSION
 
 st.set_page_config(page_title="Karmarkarillionaire", page_icon="🤿", layout="centered")

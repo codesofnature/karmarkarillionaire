@@ -5,6 +5,7 @@ from html import escape
 
 import streamlit as st
 
+import cards
 import engine as eng
 import look
 import memory
@@ -37,14 +38,14 @@ def start(level):
     words = [w for g in groups for w in g["words"]]
     random.shuffle(words)
     S.seen_puzzles = S.seen_puzzles | {p["id"]}
-    S.update(screen="puzzle", c_id=p["id"], c_level=level, c_groups=groups, c_words=words, c_picked=[], c_solved=[], c_tried=[],
-             c_slips=0, c_hinted=[], c_note="", c_bad=False, c_deal=S.get("c_deal", 0) + 1, c_end="", c_left=0.0,
+    S.update(screen="puzzle", c_id=p["id"], c_level=level, c_groups=groups, c_words=words, c_solved=[], c_tried=[],
+             c_slips=0, c_hinted=[], c_note="", c_bad=False, c_turn=0, c_end="", c_left=0.0,
              c_deadline=time.time() + rules["c_seconds"])
 
 
 def finish(how):
     """how: won, lost or quit."""
-    S.update(c_end=how, c_left=max(0.0, S.c_deadline - time.time()), c_picked=[])
+    S.update(c_end=how, c_left=max(0.0, S.c_deadline - time.time()))
 
 
 def depth():
@@ -56,30 +57,29 @@ def depth():
     return round(m * rules["mult"])
 
 
-def toggle(word):
-    if word in S.c_picked:
-        S.c_picked.remove(word)
-    elif len(S.c_picked) < 4 and word in S.c_words:
-        S.c_picked.append(word)
-    S.c_note = ""
-
-
-def shuffle():
-    random.shuffle(S.c_words)
-    S.c_deal += 1
-
-
 def hint():
     left = [i for i in range(len(S.c_groups)) if i not in S.c_solved + S.c_hinted]
     if left and len(S.c_hinted) < eng.LEVELS[S.c_level]["c_hints"]:
         S.c_hinted.append(random.choice(left))
 
 
-def submit():
-    guess = set(S.c_picked)
-    if len(guess) != 4 or S.c_end:
+def act():
+    """The browser sent something: four cards, a wish for a hint, or giving up."""
+    sent = S.cards.act or {}
+    if S.c_end or sent.get("id") != S.c_id:
         return
-    S.c_bad = False
+    S.update(c_turn=S.c_turn + 1, c_note="", c_bad=False)
+    if sent.get("do") == "guess":
+        submit(set(sent.get("words", [])))
+    elif sent.get("do") == "hint":
+        hint()
+    elif sent.get("do") == "quit":
+        finish("quit")
+
+
+def submit(guess):
+    if len(guess) != 4 or not guess <= set(S.c_words):
+        return
     if guess in S.c_tried:
         S.c_note = "Already tried"
         return
@@ -89,7 +89,6 @@ def submit():
     if max(match) == 4:
         S.c_solved.append(match.index(4))
         S.c_words = [w for w in S.c_words if w not in guess]
-        S.c_picked, S.c_note = [], ""
         if len(S.c_solved) == len(S.c_groups):
             finish("won")
     else:
@@ -137,29 +136,13 @@ def board():
     if S.c_end:
         st.rerun()  # the whole screen, to stop the clock
     rules = eng.LEVELS[S.c_level]
-    solved(S.c_solved)
-    # Two names for the same animation: changing the name is what makes the browser play it again.
-    flip, shake = ("flip", "flip2")[S.c_deal % 2], ("shake", "shake2")[S.c_slips % 2]
-    delays = "".join(f'[class*="st-key-c_grid"] > div:nth-child({n + 1}) button {{ animation-delay: {n * 45}ms; }}' for n in range(16))
-    jolt = f'[class*="st-key-c_grid"] {{ animation: {shake} .6s; }}' if S.c_bad else ""
-    sizes = "".join(f'[class*="st-key-c_grid"] > div:nth-child({n + 1}) {{ --len: {max(5, *map(len, w.split()))}; }}' for n, w in enumerate(S.c_words))
-    st.html(f"""<style>{sizes} [class*="st-key-c_grid"] button[data-testid="stBaseButton-secondary"] {{ animation: {flip} .5s ease-out backwards; }}
-    {delays} [class*="st-key-c_grid"] button[data-testid="stBaseButton-primary"] {{ animation-delay: 0s; }} {jolt}</style>""")
-    with st.container(key="c_grid"):
-        for w in S.c_words:
-            st.button(w, key=f"c_{S.c_id}_{w}", on_click=toggle, args=(w,), type="primary" if w in S.c_picked else "secondary")
-    if S.c_note:
-        st.markdown(f"**{S.c_note}**")
+    with st.container():  # always there, so that the cards keep their place when a group is solved
+        solved(S.c_solved)
     for i in S.c_hinted:
         if i not in S.c_solved:
             st.markdown(f"💡 **{S.c_groups[i]['theme']}**")
-    with st.container(horizontal=True):
-        st.button("Submit", type="primary", disabled=len(S.c_picked) != 4, on_click=submit)
-        st.button("Shuffle", on_click=shuffle)
-        if rules["c_hints"]:
-            left = rules["c_hints"] - len(S.c_hinted)
-            st.button(f"💡 {left}", help="Hint", disabled=not left, on_click=hint)
-        st.button("Give up", type="tertiary", on_click=finish, args=("quit",))
+    hints = max(0, rules["c_hints"] - len(S.c_hinted)) if rules["c_hints"] else None
+    cards.show(act, id=S.c_id, words=S.c_words, turn=S.c_turn, note=S.c_note, bad=S.c_bad, hints=hints)
 
 
 def result(go_home):

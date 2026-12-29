@@ -53,8 +53,6 @@ STYLE = """<style>
 .angler { position: relative; width: 150px; height: 100px; background: url("data:image/svg+xml,ANGLER"); }
 .lure { position: absolute; left: 7px; top: 18px; width: 14px; height: 14px; border-radius: 50%; background: #fff59d; animation: lure 1.9s ease-in-out infinite alternate; filter: drop-shadow(0 0 9px #fff59d); }
 @keyframes lure { from { opacity: .45; } }
-.weed { bottom: -1vh; font-size: 4.5rem; transform-origin: bottom; animation: sway 5s ease-in-out infinite alternate; }
-@keyframes sway { from { transform: rotate(-8deg); } to { transform: rotate(8deg); } }
 
 /* ---- texts and small parts */
 .title { font-size: clamp(1.7rem, 8.5vw, 4rem); font-weight: 800; line-height: 1.1; text-align: center; color: #ffd166; }
@@ -103,34 +101,21 @@ STYLE = """<style>
 @media (max-width: 1000px) { .gauge { display: none; } }
 
 /* ---- Connections */
-[class*="st-key-c_grid"] { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; perspective: 900px; }
-[class*="st-key-c_grid"] > div, [class*="st-key-c_grid"] .stButton, [class*="st-key-c_grid"] button { width: 100% !important; }
-[class*="st-key-c_grid"] button { min-height: 5rem; padding: .2rem; transition: transform .18s, box-shadow .18s; }
-@media (hover: hover) { [class*="st-key-c_grid"] button:hover { transform: translateY(-3px); } }
-[class*="st-key-c_grid"] button p { font-weight: 700; line-height: 1.12; font-size: min(1.5rem, calc(var(--cell) / (var(--len) * .62))); }
-[class*="st-key-c_grid"] { --cell: calc((min(100vw, 720px) - 2rem - 1.5rem) / 4 - 14px); }
-[class*="st-key-c_grid"] button[data-testid="stBaseButton-primary"] { box-shadow: 0 0 18px 2px #ffd16677; animation: float 1.1s ease-in-out infinite alternate; }
-@keyframes float { to { transform: translateY(-6px); } }
-@keyframes flip { from { transform: rotateY(95deg) scale(.7); opacity: 0; } }
-@keyframes flip2 { from { transform: rotateY(95deg) scale(.7); opacity: 0; } }
 .group { position: relative; color: #10242e; border-radius: .8rem; padding: .7rem; text-align: center; margin-bottom: .4rem;
     animation: pop .7s cubic-bezier(.2, 1.6, .4, 1); }
 @keyframes pop { from { transform: scale(.4, .2); opacity: 0; } 60% { transform: scale(1.04, 1.1); } }
 /* ---- phones: fingers need bigger buttons, Safari zooms in on text boxes under 16px, and fewer animals keep it smooth */
 .stApp button { touch-action: manipulation; }
 @media (pointer: coarse) {
-    .stApp button:not([class*="st-key-c_grid"] button) { min-height: 44px; }
+    .stApp button { min-height: 44px; }
     .stApp input { font-size: 16px !important; } }
 @media (max-width: 640px) {
     .block-container { padding: calc(1rem + env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) calc(2rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); }
-    .bub:nth-last-child(-n+7), .weed:nth-of-type(2n) { display: none; }
+    .bub:nth-last-child(-n+7) { display: none; }
     .swim { zoom: .75; }
-    [class*="st-key-c_grid"] { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem; --cell: calc((100vw - 2rem - .4rem) / 2 - 16px); }
-    [class*="st-key-c_grid"] button { min-height: 3.15rem; }
     .danger { box-shadow: inset 0 0 60px 12px #ff3b3b; } }
 @media (prefers-reduced-motion: reduce) {
-    .sea *, .title span, .prompt, .big, .miss, .row, .group, .drop *, .burst *, .danger, .wrong, .gauge b,
-    [class*="st-key-c_grid"] * { animation: none !important; }
+    .sea *, .title span, .prompt, .big, .miss, .row, .group, .drop *, .burst *, .danger, .wrong, .gauge b { animation: none !important; }
     .stApp { transition: none; } }
 </style>""".replace("ANGLER", ANGLER)
 
@@ -151,7 +136,6 @@ def _scene():
             for x, y, s, d in ((8, 72, 4, 0), (84, 48, 3, 3), (70, 88, 2.4, 5))]
     out += [f'<div class="night" style="left:{rng.uniform(2, 96):.0f}vw;top:{rng.uniform(8, 94):.0f}%"><div class="glow" '
             f'style="animation-delay:-{rng.uniform(0, 4):.1f}s"></div></div>' for _ in range(12)]
-    out += [f'<div class="weed sun" style="left:{x}vw;animation-delay:-{d}s">🌿</div>' for x, d in ((-1, 0), (6, 2), (88, 1), (95, 3))]
     for _ in range(16):
         size = rng.uniform(5, 20)
         out.append(f'<div class="bub" style="left:{rng.uniform(1, 98):.0f}vw;width:{size:.0f}px;height:{size:.0f}px;'
