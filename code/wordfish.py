@@ -183,6 +183,14 @@ def screen(go_home):
 def result(go_home):
     metres = depth()
     if metres:
+        rules, found = eng.LEVELS[S.w_level], []
+        if S.w_used <= 3:
+            found.append("🧠 Genius")
+        elif S.w_used == rules["w_tries"]:
+            found.append("😅 Last try")
+        if S.w_left > rules["w_seconds"] / 2:
+            found.append("⚡ Lightning")
+        look.cheer(f"w{S.w_id}", found)
         look.burst("💎🐚⭐🫧" if S.w_used <= 3 else "🫧🐚")
         look.drop("🐡")
         look.big(metres, f"w{S.w_id}")

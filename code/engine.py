@@ -18,6 +18,8 @@ ROUNDS = 7
 CATEGORIES = {
     "Movies": "🎬",
     "Movie Stars": "🌟",
+    "Indian Movies": "💃",
+    "Indian Pop Culture": "🛺",
     "TV Shows": "📺",
     "Music": "🎵",
     "Sports": "🏆",
@@ -33,7 +35,7 @@ CATEGORIES = {
     "American History": "🦅",
     "Indian Mythology": "🪷",
 }
-SHORT = {"General Knowledge": "General", "World Geography": "Geography", "American History": "US History", "Indian Mythology": "Mythology"}
+SHORT = {"Indian Pop Culture": "Indian Pop", "General Knowledge": "General", "World Geography": "Geography", "American History": "US History", "Indian Mythology": "Mythology"}
 OFF_BY_DEFAULT = ("Indian Mythology",)  # played only when someone picks it
 TOPICS_ON = [c for c in CATEGORIES if c not in OFF_BY_DEFAULT]
 
@@ -166,7 +168,7 @@ def daily_dive(questions, level, day=None, seen=()):
     target = LEVELS[level]["hard"]
     picks = []
     for turn in range(day * ROUNDS, day * ROUNDS + ROUNDS):
-        topic = TOPICS_ON[turn % len(TOPICS_ON)]
+        topic = TOPICS_ON[turn * 5 % len(TOPICS_ON)]  # steps of five keep alike topics apart
         rng = random.Random(f"daily {level} {topic}")
         deck = by_level([q for q in questions if q["category"] == topic], target, rng)[:40]
         rng.shuffle(deck)

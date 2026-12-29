@@ -78,7 +78,7 @@ def finish_question(answer=None, base=0, reason=""):
     depth = eng.depth_of(base, S.level)
     if answer and not depth:
         base, reason = 0, "Too obvious"
-    S.results.append({"answer": answer, "base": base, "depth": depth, "reason": reason})
+    S.results.append({"answer": answer, "base": base, "depth": depth, "reason": reason, "left": max(0.0, S.deadline - time.time())})
     S.update(screen="reveal", shown=time.time())
 
 
@@ -179,10 +179,35 @@ def play():
 
 @st.fragment(run_every=1.0)
 def move_on():
-    """When the time ran out, the next question comes by itself."""
-    if S.screen == "reveal" and time.time() - S.shown >= 3:
+    """After a right answer, or when the time ran out, the next question comes by itself."""
+    if S.screen == "reveal" and time.time() - S.shown >= (4 if S.results[-1]["depth"] else 3):
         next_question()
         st.rerun()
+
+
+def badges():
+    """What was special about the last right answer, the best first."""
+    r, streak, seconds = S.results[-1], 0, eng.LEVELS[S.level]["seconds"]
+    for x in reversed(S.results):
+        if not x["depth"]:
+            break
+        streak += 1
+    found = []
+    if streak == len(S.questions):
+        found.append("🏆 Perfect dive")
+    elif streak >= 3:
+        found.append(f"🔥 {streak} in a row")
+    if r["base"] >= 850:
+        found.append("💎 Rare find")
+    if r["left"] >= seconds * .85:
+        found.append("⚡ Lightning")
+    elif r["left"] <= seconds * .1:
+        found.append("🫧 Last breath")
+    if len(S.results) > 1 and streak == 1:
+        found.append("💪 Comeback")
+    if r["base"] >= 600 and r["base"] < 850:
+        found.append("🐚 Deep find")
+    return found
 
 
 def reveal():
@@ -190,6 +215,7 @@ def reveal():
     look.paint(total_depth(), max_depth(), gauge=True)
     header(q)
     if r["depth"]:
+        look.cheer(f"{S.dive_id}{S.index}", badges(), look.DESI if q["category"].startswith("Indian") else look.CHEERS)
         if r["base"] >= 600:
             look.burst("💎🐚⭐🫧" if r["base"] >= 850 else "🫧🐚")
         look.drop("🤿")
@@ -207,7 +233,7 @@ def reveal():
     n = len(ranked)
     sample = [ranked[i] for i in sorted({0, n // 3, 2 * n // 3, n - 1}) if i >= 0]
     look.rows((k, f"{eng.depth_of(v['depth'], S.level):,} m") for k, v in sample)
-    if r["reason"] == "Out of air":
+    if r["depth"] or r["reason"] == "Out of air":
         move_on()
 
 

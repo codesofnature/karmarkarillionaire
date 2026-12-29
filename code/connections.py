@@ -128,6 +128,8 @@ def board():
         st.rerun()  # the whole screen, to stop the clock
     rules = eng.LEVELS[S.c_level]
     with st.container():  # always there, so that the cards keep their place when a group is solved
+        if S.c_solved:
+            look.cheer(f"{S.c_id}{len(S.c_solved)}")
         solved(S.c_solved)
     for i in S.c_hinted:
         if i not in S.c_solved:
@@ -140,6 +142,10 @@ def result(go_home):
     metres, slips = depth(), S.c_slips
     won = S.c_end == "won"
     if won:
+        found = [] if slips else ["🧠 No mistakes"]
+        if S.c_left > eng.LEVELS[S.c_level]["c_seconds"] / 2:
+            found.append("⚡ Lightning")
+        look.cheer(f"{S.c_id}won", found)
         look.burst("💎🐚⭐🫧" if not slips else "🫧🐚")
         look.drop("🤿")
     if metres:

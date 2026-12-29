@@ -83,6 +83,19 @@ STYLE = """<style>
 .burst { position: relative; height: 0; text-align: center; font-size: 1.7rem; z-index: 2; }
 .burst span { position: absolute; left: 50%; top: 20px; opacity: 0; animation: burst 1.9s cubic-bezier(.1, .7, .4, 1) .7s; }
 @keyframes burst { from { transform: none; opacity: 1; } 70% { opacity: 1; } to { transform: translate(var(--x), var(--y)) rotate(var(--r)); opacity: 0; } }
+.cheer { position: fixed; inset: 0; z-index: 99; pointer-events: none; overflow: hidden; text-align: center; }
+.cheer > b { position: absolute; inset: 9% 0 auto; font-size: clamp(2.6rem, 13vw, 5.5rem); line-height: 1.1; color: #fff; text-shadow: 0 0 22px #ffb703, 0 4px 0 #b8481d;
+    opacity: 0; animation: cheer 2s ease-out; }
+@keyframes cheer { 0% { transform: scale(.2) rotate(-14deg); opacity: 0; } 16% { transform: scale(1.18) rotate(4deg); opacity: 1; } 28%, 72% { transform: none; opacity: 1; }
+    to { transform: translateY(-50px); opacity: 0; } }
+.cheer div { position: absolute; inset: calc(9% + clamp(3.2rem, 15vw, 6.5rem)) 0 auto; display: flex; gap: .5rem; justify-content: center; flex-wrap: wrap; }
+.cheer div span { background: #ffd166; color: #10242e; font-size: 1.15rem; font-weight: 800; padding: .35rem .9rem; border-radius: 2rem; box-shadow: 0 0 18px #ffd16699;
+    opacity: 0; animation: badge 2.5s ease-out .3s; }
+.cheer div span + span { animation-delay: .55s; }
+@keyframes badge { 0% { transform: scale(0) rotate(-20deg); opacity: 0; } 14% { transform: scale(1.2); opacity: 1; } 24%, 82% { transform: none; opacity: 1; } to { transform: scale(.7); opacity: 0; } }
+.cheer p { position: absolute; inset: auto 0 0; margin: 0; display: flex; justify-content: space-evenly; font-size: 2.6rem; }
+.cheer p span { transform: translateY(130%); animation: fan .3s ease-out calc(var(--i) * 70ms) 6 alternate; }
+@keyframes fan { to { transform: translateY(-25%) rotate(8deg); } }
 .big { font-size: clamp(3rem, 14vw, 5rem); font-weight: 800; line-height: 1; text-align: center; color: #ffd166;
     font-variant-numeric: tabular-nums; animation: surface .6s ease-out; }
 .miss { color: #ff9d9d; animation: shake .6s; }
@@ -118,7 +131,10 @@ STYLE = """<style>
     .danger { box-shadow: inset 0 0 60px 12px #ff3b3b; } }
 @media (prefers-reduced-motion: reduce) {
     .sea *, .title span, .prompt, .big, .miss, .row, .group, .drop *, .burst *, .danger, .wrong, .gauge b { animation: none !important; }
+    .cheer > b, .cheer div span { animation-name: calm !important; }
+    .cheer p { display: none; }
     .stApp { transition: none; } }
+@keyframes calm { 15%, 80% { opacity: 1; } }
 </style>""".replace("ANGLER", ANGLER)
 
 def _scene():
@@ -191,6 +207,18 @@ def burst(things="💎🐚⭐🫧"):
         parts.append(f'<span style="--x:{math.cos(a) * (150 + 40 * (i % 3)):.0f}px;--y:{math.sin(a) * (120 + 30 * (i % 3)):.0f}px;'
                      f'--r:{(i * 97) % 360 - 180}deg">{things[i % len(things)]}</span>')
     st.html('<div class="burst" aria-hidden="true">' + "".join(parts) + "</div>")
+
+
+CHEERS = ("Woohoo!", "Bravo!", "Yesss!", "Brilliant!", "Superb!", "Nailed it!", "Whale done!", "Fin-tastic!", "Splash!", "Boom!", "Amazing!", "Shabash!")
+DESI = ("Shabash!", "Zabardast!", "Wah wah!", "Kya baat hai!", "Ekdum sahi!", "Balle balle!")
+
+
+def cheer(stamp, badges=(), words=CHEERS):
+    """A quick cheer over the page with up to two badges; it fades by itself and never blocks a tap. Another stamp cheers again."""
+    luck = random.Random(str(stamp))
+    fans = "".join(f'<span style="--i:{i}">{f}</span>' for i, f in enumerate(luck.sample("🐬🐙🐠🐢🦀🐳🦭🐧", 5)))
+    st.html(f'<div class="cheer" id="ch{stamp}" aria-hidden="true"><b>{luck.choice(words)}</b>'
+            f'<div>{"".join(f"<span>{b}</span>" for b in list(badges)[:2])}</div><p>{fans}</p></div>')
 
 
 def air(seconds, deadline, now):

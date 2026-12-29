@@ -4,7 +4,7 @@ import streamlit as st
 
 CSS = """
 :host { display: block; font-family: inherit; color: inherit; }
-.menu { container-type: inline-size; --h: clamp(33px, 6svh, 54px); }
+.menu { container-type: inline-size; --h: clamp(30px, 5.4svh, 52px); }
 .levels, .topics, .games { display: grid; gap: 7px; }
 .levels { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .topics { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 11px 0; }
@@ -16,7 +16,7 @@ button:focus-visible { outline: 3px solid #7be7ff; outline-offset: 2px; }
 button[aria-pressed=true] { background: #ffd166; border-color: #ffd166; color: #10242e; box-shadow: 0 0 14px 1px #ffd16666; }
 .levels button { min-height: calc(var(--h) * 1.75); font-size: 16px; line-height: 1.05; }
 .levels i, .games i { display: block; font-style: normal; font-size: 25px; line-height: 1.15; }
-.topics button { height: var(--h); font-size: 19px; white-space: nowrap; overflow: hidden; }
+.topics button { height: var(--h); font-size: 18px; white-space: nowrap; overflow: hidden; }
 .topics i { font-style: normal; margin-right: 6px; }
 .games button { min-height: calc(var(--h) * 2); font-size: min(19px, 4.75cqw); background: #ff7a45; border-color: #ff7a45; color: #10242e; box-shadow: 0 5px 0 #b8481d; }
 .games button:active { transform: translateY(4px); box-shadow: 0 1px 0 #b8481d; }
