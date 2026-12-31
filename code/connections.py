@@ -119,10 +119,12 @@ def screen(go_home):
     board()
 
 
-def solved(order):
+def solved(order, big=False):
+    """The groups with their themes. big: the answers at the end, in large letters."""
     for i in order:
         g = S.c_groups[i]
-        st.html(f'<div class="group" style="background:{COLORS[i]}"><b>{escape(g["theme"])}</b><br>{escape(", ".join(g["words"]))}</div>')
+        words = ", ".join(f"<span>{escape(w)}</span>" for w in g["words"])
+        st.html(f'<div class="group{" answer" if big else ""}" style="background:{COLORS[i]}"><b>{escape(g["theme"])}</b><br>{words}</div>')
 
 
 @st.fragment
@@ -157,7 +159,7 @@ def result(go_home):
     else:
         st.html('<div class="big miss">0 m</div>')
     st.html(f'<div class="center">{"Perfect!" if won and not slips else ""}</div>')
-    solved(S.c_solved + [i for i in range(len(S.c_groups)) if i not in S.c_solved])
+    solved(S.c_solved + [i for i in range(len(S.c_groups)) if i not in S.c_solved], big=True)
     if fresh():
         st.button("Next puzzle", type="primary", width="stretch", on_click=again, args=(S.c_level,))
     st.button("Home", width="stretch", on_click=go_home)

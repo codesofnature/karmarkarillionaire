@@ -119,6 +119,8 @@ STYLE = """<style>
 /* ---- Connections */
 .group { position: relative; color: #10242e; border-radius: .8rem; padding: .7rem; text-align: center; margin-bottom: .4rem;
     animation: pop .7s cubic-bezier(.2, 1.6, .4, 1); }
+.group.answer { font-size: clamp(1.45rem, 6vw, 1.9rem); font-weight: 600; line-height: 1.25; padding: .9rem .8rem; margin-bottom: .6rem; overflow-wrap: anywhere; }
+.group.answer span { display: inline-block; } .group.answer b { font-size: .8em; font-weight: 800; }
 @keyframes pop { from { transform: scale(.4, .2); opacity: 0; } 60% { transform: scale(1.04, 1.1); } }
 /* ---- phones: fingers need bigger buttons, Safari zooms in on text boxes under 16px, and fewer animals keep it smooth */
 .stApp button { touch-action: manipulation; }
