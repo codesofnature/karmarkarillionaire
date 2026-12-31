@@ -12,7 +12,8 @@ button { font: inherit; font-weight: 700; color: #f2fbff; background: #0a2a40; b
     cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 button:active { transform: scale(.94); }
 button:focus-visible { outline: 3px solid #7be7ff; outline-offset: 2px; }
-.card { min-height: 80px; padding: 3px; line-height: 1.12; font-size: min(24px, calc(var(--cell) / (var(--len) * .62))); }
+/* As high as the screen allows, so that all cards, Submit and the clock fit without scrolling. */
+.card { min-height: clamp(2.9rem, calc((100svh - 15rem) / var(--rows, 4) - var(--gap)), 6.5rem); padding: 3px; line-height: 1.12; font-size: min(1.6rem, calc(var(--cell) / (var(--len) * .62))); }
 .card.on { background: #ff7a45; border-color: #ffd166; color: #10242e; box-shadow: 0 0 16px 2px #ffd16677; transform: translateY(-3px); }
 .card.on:active { transform: scale(.94); }
 .card { position: relative; overflow: hidden; -webkit-touch-callout: none; }
@@ -20,7 +21,7 @@ button:focus-visible { outline: 3px solid #7be7ff; outline-offset: 2px; }
 @keyframes fill { from { transform: scaleX(0); } }
 .card.turn { animation: turn .3s ease-out; }
 @keyframes turn { from { transform: rotateY(90deg); } }
-.card.peek { background: #ffd166; border-color: #fff; color: #10242e; font-size: min(18px, calc(var(--cell) / (var(--len) * .62))); }
+.card.peek { background: #ffd166; border-color: #fff; color: #10242e; font-size: min(1.2rem, calc(var(--cell) / (var(--len) * .62))); }
 .card.peek.on { border-color: #ff7a45; box-shadow: 0 0 0 3px #ff7a45; }
 .card.deal { animation: flip .3s ease-out var(--wait, 0ms) backwards; }
 @keyframes flip { from { transform: rotateY(95deg) scale(.7); opacity: 0; } }
@@ -28,11 +29,12 @@ button:focus-visible { outline: 3px solid #7be7ff; outline-offset: 2px; }
 @keyframes shake { 15%, 55% { transform: translateX(-11px) rotate(-1deg); } 35%, 75% { transform: translateX(11px) rotate(1deg); } }
 .note { min-height: 1.5em; margin: 6px 0; text-align: center; font-weight: 700; }
 .bar { display: flex; gap: 8px; }
-.bar button { min-height: 46px; padding: 0 14px; font-size: 17px; }
+.bar button { min-height: 2.9rem; padding: 0 .9rem; font-size: 1.06rem; }
 .bar .go { flex: 1; background: #ff7a45; border-color: #ff7a45; color: #10242e; }
 .bar button:disabled { opacity: .4; cursor: default; }
 .bar .quit { background: none; border-color: transparent; }
-@container (max-width: 560px) { .grid { --n: 2; --gap: 6px; } .card { min-height: 50px; } }
+@container (max-width: 560px) { .grid { --n: 2; --gap: 6px; } .card { min-height: clamp(2.6rem, calc((100svh - 14rem) / var(--rows, 4) / 2 - var(--gap)), 4.6rem); font-size: min(1.6rem, max(1.1rem, 3.3svh), calc(var(--cell) / (var(--len) * .62))); } }
+@media (max-height: 500px) { .card { min-height: 2.5rem; font-size: min(1.15rem, calc(var(--cell) / (var(--len) * .62))); } .grid { --gap: 5px; } .note { margin: 2px 0; } }
 @media (prefers-reduced-motion: reduce) { .card.deal, .card.turn, .grid.shake { animation: none; } }
 """
 
@@ -55,6 +57,8 @@ export default function ({ data, parentElement, setTriggerValue }) {
   const fresh = !my || my.id !== data.id;
   if (fresh && my) { clearTimeout(my.timer); clearTimeout(my.back); }
   if (fresh) my = window.karmaCards = { id: data.id, order: [...data.words], picked: new Set(), turn: data.turn, waiting: 0 };
+  if (fresh) my.rows = Math.ceil(my.order.length / 4);
+  grid.style.setProperty("--rows", my.rows);  // stays the same when a group is solved, so nothing jumps
   const answered = my.turn !== data.turn;
   my.turn = data.turn;
   if (fresh || answered) { my.waiting = 0; my.quiet = false; }
@@ -65,8 +69,16 @@ export default function ({ data, parentElement, setTriggerValue }) {
     if (my.waiting) return;
     const ticket = my.waiting = Date.now();
     refresh();
-    setTriggerValue("act", { ...act, id: data.id });
-    setTimeout(() => { if (my.waiting === ticket) { my.waiting = 0; refresh(); } }, 6000);  // no answer: allow another try
+    // Streamlit can lose a tap that arrives while it redraws, so it is sent again until there is an answer.
+    // "turn" lets the game count it only once.
+    let left = 5;
+    const go = () => {
+      if (window.karmaCards !== my || my.waiting !== ticket || !box.isConnected) return;
+      if (!left--) { my.waiting = 0; refresh(); return; }
+      setTriggerValue("act", { ...act, id: data.id, turn: data.turn, left });
+      setTimeout(go, 2000);
+    };
+    go();
   };
   const button = (text, cls, run) => {
     const b = document.createElement("button");

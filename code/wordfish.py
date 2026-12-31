@@ -14,7 +14,7 @@ S = st.session_state
 
 CSS = """
 :host { display: block; font-family: inherit; color: inherit; }
-.fish { --rows: 6; --t: clamp(30px, calc((100svh - 456px) / var(--rows)), 58px); max-width: 520px; margin: 0 auto; }
+.fish { --rows: 6; --t: clamp(30px, calc((100svh - 28.5rem) / var(--rows)), 3.9rem); max-width: 34rem; margin: 0 auto; }
 .grid { display: grid; gap: 5px; justify-content: center; }
 .row { display: grid; grid-template-columns: repeat(5, var(--t)); gap: 5px; }
 .row b { display: grid; place-items: center; height: var(--t); font-size: calc(var(--t) * .6); font-weight: 800; text-transform: uppercase;
@@ -29,12 +29,15 @@ CSS = """
 @keyframes shake { 25%, 75% { transform: translateX(-8px); } 50% { transform: translateX(8px); } }
 .keys { margin-top: 12px; display: grid; gap: 6px; }
 .line { display: flex; gap: 5px; justify-content: center; }
-.keys button { flex: 1; max-width: 46px; min-width: 0; height: 52px; padding: 0; margin: 0; border: 0; border-radius: 8px; font: inherit; font-size: 20px; font-weight: 700;
+.keys button { flex: 1; max-width: 3rem; min-width: 0; height: clamp(2.6rem, 8svh, 3.25rem); padding: 0; margin: 0; border: 0; border-radius: 8px; font: inherit; font-size: 1.25rem; font-weight: 700;
     text-transform: uppercase; color: #f2fbff; background: #37556b; cursor: pointer; touch-action: manipulation;
     user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
-.keys button.wide { flex: 1.6; max-width: 76px; font-size: 22px; }
+.keys button.wide { flex: 1.6; max-width: 4.75rem; font-size: 1.4rem; }
 .keys button:active { transform: scale(.9); filter: brightness(1.4); }
-.quit { display: block; margin: 8px auto 0; min-height: 40px; padding: 0 16px; border: 0; background: none; color: inherit; font: inherit; opacity: .8; cursor: pointer; }
+.quit { display: block; margin: 8px auto 0; min-height: 2.5rem; padding: 0 1rem; border: 0; background: none; color: inherit; font: inherit; opacity: .8; cursor: pointer; }
+/* a phone on its side: letters left, keys right */
+@media (max-height: 500px) and (min-width: 560px) { .fish { --t: clamp(24px, calc((100svh - 9.5rem) / var(--rows) - 5px), 3rem); max-width: none; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 1.2rem; align-items: center; }
+    .keys { margin-top: 0; } .quit { grid-column: 2; margin-top: 0; } }
 @media (prefers-reduced-motion: reduce) { .row.new b, .row.short { animation: none; } }
 """
 
@@ -84,7 +87,7 @@ export default function ({ data, parentElement, setTriggerValue }) {
     my.over = true;
     const say = () => window.karmaFish === my && setTriggerValue("end", { id: data.id, won, tries: my.tried.length, at: Date.now() });
     setTimeout(say, wait);
-    my.again = setInterval(() => { if (window.karmaFish === my && box.isConnected) say(); else clearInterval(my.again); }, 6000);
+    my.again = setInterval(() => { if (window.karmaFish === my && box.isConnected) say(); else clearInterval(my.again); }, 2000);
   };
   const press = k => {
     if (my.over) return;
@@ -182,8 +185,10 @@ def ended():
 
 @st.fragment(run_every=1.0)
 def clock():
-    if S.screen == "fish" and not S.w_end:
-        look.clock_face(S.w_deadline - time.time(), eng.LEVELS[S.w_level]["w_seconds"], 0)
+    if S.screen == "fish" and S.w_end:
+        st.rerun()  # the end came in the same moment as this tick
+    if S.screen == "fish":
+        look.clock_face(S.w_deadline - time.time(), eng.LEVELS[S.w_level]["w_seconds"], 0, beside=True)
 
 
 def clue():
@@ -195,7 +200,7 @@ def screen(go_home):
     rules = eng.LEVELS[S.w_level]
     if S.w_end:
         return result(go_home)
-    look.air(rules["w_seconds"], S.w_deadline, time.time())
+    look.air(rules["w_seconds"], S.w_deadline, time.time(), beside=True)
     clock()
     clue()
     board = st.components.v2.component("karmarkarillionaire_wordfish", css=CSS, js=JS)

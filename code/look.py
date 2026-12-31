@@ -18,7 +18,28 @@ STYLE = """<style>
     background: linear-gradient(hsl(calc(195 + 45 * var(--f)) calc(78% - 18% * var(--f)) calc(32% - 24% * var(--f))),
                                 hsl(calc(222 + 28 * var(--f)) 65% calc(13% - 10% * var(--f)))); }
 [data-testid="stHeader"], [data-testid="InputInstructions"] { display: none; }
-.block-container { max-width: 720px; padding-top: 2rem; }
+.stApp { --pt: 2rem; --pl: 1rem; }
+.block-container { position: relative; max-width: 45rem; padding: var(--pt) var(--pl) 3rem; }
+.stElementContainer:has(> * .sea), .stElementContainer:has(> * .gauge) { position: absolute; }  /* scenery takes no room */
+
+/* ---- one scale for every screen: all sizes are in rem, so this makes the whole game grow together.
+   Phones and small laptop windows keep 16px; it grows only where there is height for it too. */
+html { font-size: 16px !important; }
+@media (min-width: 900px) and (min-height: 740px) { html { font-size: 18px !important; } }
+@media (min-width: 1100px) and (min-height: 850px) { html { font-size: 20px !important; } }
+@media (min-width: 1500px) and (min-height: 920px) { html { font-size: 23px !important; } }
+@media (min-width: 2200px) and (min-height: 1200px) { html { font-size: 29px !important; } }
+/* big touch screens, such as in a car or a tablet on its side: read and tapped from further away */
+@media (pointer: coarse) and (min-width: 1000px) and (min-height: 640px) and (max-height: 849px) { html { font-size: 19px !important; } }
+
+/* ---- Home, at the top left of every page; what stands beside it makes room */
+.stApp { --nav: 7.2rem; }
+.st-key-nav_home { position: absolute !important; top: var(--pt); left: var(--pl); width: auto !important; z-index: 5; }
+.stApp .st-key-nav_home button { min-height: 2.75rem; min-width: 2.75rem; padding: 0 .8rem; background: #0a2a40; border: 1px solid #ffffff33; }
+.top, .beside { margin-left: var(--nav); }
+.top { min-height: 2.75rem; align-items: center; }
+
+[data-testid="stMain"] { overflow-x: hidden; }  /* flying shells must not widen the page */
 
 /* ---- the ocean: --f is how deep we are, from 0 to 1 */
 .sea { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
@@ -109,30 +130,50 @@ STYLE = """<style>
 .row { display: flex; justify-content: space-between; gap: 1rem; padding: .3rem 0; border-bottom: 1px solid #ffffff1f;
     animation: surface .5s ease-out backwards; animation-delay: calc(var(--i) * 70ms); }
 .row b { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.gauge { position: fixed; left: max(24px, calc(50vw - 470px)); top: 14vh; height: 72vh; width: 6px; border-radius: 3px;
+.gauge { position: fixed; left: max(24px, calc(50vw - 22.5rem - 110px)); top: 14vh; height: 72vh; width: 6px; border-radius: 3px;
     background: linear-gradient(#ffd166, #7be7ff) no-repeat 0 0 / 100% calc(var(--f) * 100%) #ffffff22; }
 .gauge span { position: absolute; left: -17px; font-size: 2rem; top: calc(var(--f) * 100% - 20px); }
 .gauge span b { display: block; animation: bob 2s ease-in-out infinite alternate; }
 .gauge em { position: absolute; left: 20px; font-style: normal; font-size: .85rem; color: #b9dcea; white-space: nowrap; }
-@media (max-width: 1000px) { .gauge { display: none; } }
+@media (max-width: 1099px) { .gauge { display: none; } }
 
 /* ---- Connections */
 .group { position: relative; color: #10242e; border-radius: .8rem; padding: .7rem; text-align: center; margin-bottom: .4rem;
     animation: pop .7s cubic-bezier(.2, 1.6, .4, 1); }
 .group.answer { font-size: clamp(1.45rem, 6vw, 1.9rem); font-weight: 600; line-height: 1.25; padding: .9rem .8rem; margin-bottom: .6rem; overflow-wrap: anywhere; }
+.answers { display: grid; gap: .8rem; } .answers .group { margin: 0; align-content: center; }
+@media (min-width: 1000px), (min-width: 640px) and (max-height: 500px) {
+    .answers { grid-template-columns: 1fr 1fr; } .block-container:has(.answers) { max-width: 62rem; } }
 .group.answer span { display: inline-block; } .group.answer b { font-size: .8em; font-weight: 800; }
 @keyframes pop { from { transform: scale(.4, .2); opacity: 0; } 60% { transform: scale(1.04, 1.1); } }
 /* ---- phones: fingers need bigger buttons, Safari zooms in on text boxes under 16px, and fewer animals keep it smooth */
 .stApp button { touch-action: manipulation; }
 @media (pointer: coarse) {
-    .stApp button { min-height: 44px; }
+    .stApp button { min-height: max(44px, 2.75rem); }
     .stApp input { font-size: 16px !important; } }
 @media (max-width: 640px) {
-    .block-container { padding: calc(.8rem + env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) calc(.5rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); }
-    .title { margin: -1.7rem 0 -.4rem; }
+    .stApp { --nav: 3.4rem; --pt: calc(.8rem + env(safe-area-inset-top)); --pl: max(1rem, env(safe-area-inset-left)); }
+    .stApp .st-key-nav_home button { padding: 0; width: 2.75rem; }
+    .st-key-nav_home button p { font-size: 0 !important; }  /* only the little house; the word is still read aloud */
+    .top { font-size: .95rem; gap: .5rem; }
+    .block-container { padding: var(--pt) max(1rem, env(safe-area-inset-right)) calc(.5rem + env(safe-area-inset-bottom)) var(--pl); }
+    .title { margin: 0 0 -.4rem; }
     .bub:nth-last-child(-n+7) { display: none; }
     .swim { zoom: .75; }
     .danger { box-shadow: inset 0 0 60px 12px #ff3b3b; } }
+/* ---- the smallest phones */
+@media (max-width: 640px) and (max-height: 600px) {
+    .stApp { --pt: .4rem; }
+    .stApp [data-testid="stVerticalBlock"] { gap: .55rem; }
+    .clue { font-size: 1.05rem; line-height: 1.15; } .clue small { font-size: .85rem; } }
+/* ---- a phone on its side: little height, so less empty space */
+@media (max-height: 500px) {
+    .stApp { --pt: .6rem; --pl: max(1rem, env(safe-area-inset-left)); }
+    .block-container { padding: var(--pt) max(1rem, env(safe-area-inset-right)) .5rem var(--pl); max-width: 56rem; }
+    .stApp [data-testid="stVerticalBlock"] { gap: .5rem; }
+    .title { font-size: 1.7rem; margin: 0; }
+    .prompt { font-size: 1.4rem; margin: .2rem 0; }
+    .big { font-size: 2.6rem; } .drop { height: 3.6rem; font-size: 2rem; } }
 @media (prefers-reduced-motion: reduce) {
     .sea *, .title span, .prompt, .big, .miss, .row, .group, .drop *, .burst *, .danger, .wrong, .gauge b { animation: none !important; }
     .cheer > b, .cheer div span { animation-name: calm !important; }
@@ -225,15 +266,20 @@ def cheer(stamp, badges=(), words=CHEERS):
             f'<div>{"".join(f"<span>{b}</span>" for b in list(badges)[:2])}</div><p>{fans}</p></div>')
 
 
-def air(seconds, deadline, now):
+def home_button(go_home):
+    """On every page but the start screen itself, always in the same place."""
+    st.button("Home", key="nav_home", icon="🏠", on_click=go_home)
+
+
+def air(seconds, deadline, now, beside=False):
     """The air bar. A negative delay keeps it in step with the real clock when the page is drawn again."""
-    st.html(f'<div class="bar"><i style="animation-duration:{seconds}s;animation-delay:-{seconds - (deadline - now):.2f}s"></i></div>')
+    st.html(f'<div class="bar{" beside" if beside else ""}"><i style="animation-duration:{seconds}s;animation-delay:-{seconds - (deadline - now):.2f}s"></i></div>')
 
 
-def clock_face(left, seconds, hearts):
+def clock_face(left, seconds, hearts, beside=False):
     """Below zero it counts the time over, calmly."""
     over, s = left < 0, math.ceil(abs(left))
     low = not over and left <= max(4, seconds * .15)
     shown = f"{s // 60}:{s % 60:02}" if seconds > 60 else f"{s}s"
-    st.html(f'<div class="clock{" low" if low else ""}">{"⏱️ +" if over else "🫧 "}{shown} &nbsp; {"❤️" * hearts}</div>'
+    st.html(f'<div class="clock{" low" if low else ""}{" beside" if beside else ""}">{"⏱️ +" if over else "🫧 "}{shown} &nbsp; {"❤️" * hearts}</div>'
             + ('<div class="danger" aria-hidden="true"></div>' if low else ""))

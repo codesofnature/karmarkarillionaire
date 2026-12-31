@@ -68,7 +68,7 @@ def hint():
 def act():
     """The browser sent something: four cards, a wish for a hint, or giving up."""
     sent = S.cards.act or {}
-    if S.c_end or sent.get("id") != S.c_id:
+    if S.c_end or sent.get("id") != S.c_id or sent.get("turn") != S.c_turn:  # the same tap can come twice
         return
     S.update(c_turn=S.c_turn + 1, c_note="", c_bad=False)
     if sent.get("do") == "guess":
@@ -104,27 +104,35 @@ def submit(guess):
 # ---------------------------------------------------------------- the puzzle screen
 @st.fragment(run_every=1.0)
 def clock():
-    if S.screen != "puzzle" or S.c_end:
+    if S.screen != "puzzle":
         return
+    if S.c_end:
+        st.rerun()  # the end came in the same moment as this tick: then only this part runs, and must show the answers
     rules = eng.LEVELS[S.c_level]
-    look.clock_face(S.c_deadline - time.time(), rules["c_seconds"], rules["c_mistakes"] - S.c_slips)
+    look.clock_face(S.c_deadline - time.time(), rules["c_seconds"], rules["c_mistakes"] - S.c_slips, beside=True)
 
 
 def screen(go_home):
     rules = eng.LEVELS[S.c_level]
     if S.c_end:
         return result(go_home)
-    look.air(rules["c_seconds"], S.c_deadline, time.time())
+    look.air(rules["c_seconds"], S.c_deadline, time.time(), beside=True)
     clock()
     board()
 
 
 def solved(order, big=False):
     """The groups with their themes. big: the answers at the end, in large letters."""
+    out = []
     for i in order:
         g = S.c_groups[i]
         words = ", ".join(f"<span>{escape(w)}</span>" for w in g["words"])
-        st.html(f'<div class="group{" answer" if big else ""}" style="background:{COLORS[i]}"><b>{escape(g["theme"])}</b><br>{words}</div>')
+        out.append(f'<div class="group{" answer" if big else ""}" style="background:{COLORS[i]}"><b>{escape(g["theme"])}</b><br>{words}</div>')
+    if big:
+        st.html(f'<div class="answers">{"".join(out)}</div>')
+    else:
+        for one in out:
+            st.html(one)
 
 
 @st.fragment

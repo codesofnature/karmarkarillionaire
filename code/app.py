@@ -1,5 +1,6 @@
 """Karmarkarillionaire: a deep-sea trivia dive. Run with: streamlit run code/app.py"""
 import sys
+import threading
 import time
 from datetime import date
 from html import escape
@@ -12,20 +13,22 @@ HERE = Path(__file__).resolve().parent
 PARTS = ("engine", "look", "memory", "cards", "connections", "menu", "wordfish")
 VERSION = [f.stat().st_mtime_ns for f in [HERE / f"{p}.py" for p in PARTS]
            + [HERE.parent / "data" / f for f in ("questions.json", "connections.json", "words.json")]]
-if any(p in sys.modules and getattr(sys.modules[p], "loaded_version", None) != VERSION for p in PARTS):
-    for p in PARTS:
-        sys.modules.pop(p, None)
+# One visitor at a time, or players who arrive together right after an update pull the files away from each other.
+with sys.__dict__.setdefault("karma_loading", threading.RLock()):
+    if any(p in sys.modules and getattr(sys.modules[p], "loaded_version", None) != VERSION for p in PARTS):
+        for p in PARTS:
+            sys.modules.pop(p, None)
 
-import cards
-import connections
-import engine as eng
-import look
-import memory
-import menu
-import wordfish
+    import cards
+    import connections
+    import engine as eng
+    import look
+    import memory
+    import menu
+    import wordfish
 
-for p in (cards, connections, eng, look, memory, menu, wordfish):
-    p.loaded_version = VERSION
+    for p in (cards, connections, eng, look, memory, menu, wordfish):
+        p.loaded_version = VERSION
 
 st.set_page_config(page_title="Karmarkarillionaire", page_icon="🤿", layout="centered")
 S = st.session_state
@@ -145,6 +148,7 @@ def clock():
 def play():
     q, rules = S.questions[S.index], eng.LEVELS[S.level]
     look.paint(total_depth(), max_depth(), gauge=True)
+    look.home_button(go_home)
     memory.sync()
     header(q)
     hint = f'<details class="hint"><summary>💡</summary>{escape(q["hint"])}</details>' if rules["hint"] else ""
@@ -215,6 +219,7 @@ def badges():
 def reveal():
     q, r = S.questions[S.index], S.results[-1]
     look.paint(total_depth(), max_depth(), gauge=True)
+    look.home_button(go_home)
     header(q)
     if r["depth"]:
         look.cheer(f"{S.dive_id}{S.index}", badges(), look.DESI if q["category"].startswith("Indian") else look.CHEERS)
@@ -242,6 +247,7 @@ def reveal():
 def end():
     total = total_depth()
     look.paint(total, max_depth(), gauge=True)
+    look.home_button(go_home)
     title, emoji, _ = eng.rank_for(total, eng.LEVELS[S.level]["mult"])
     if total:
         look.burst(f"{emoji}🫧⭐🐚")
@@ -257,12 +263,14 @@ def end():
 
 def puzzle():
     look.paint(connections.depth(), 1000 * eng.LEVELS[S.c_level]["mult"])
+    look.home_button(go_home)
     memory.sync()
     connections.screen(go_home)
 
 
 def fish():
     look.paint(wordfish.depth(), 1000 * eng.LEVELS[S.w_level]["mult"])
+    look.home_button(go_home)
     memory.sync()
     wordfish.screen(go_home)
 

@@ -4,7 +4,7 @@ import streamlit as st
 
 CSS = """
 :host { display: block; font-family: inherit; color: inherit; }
-.menu { container-type: inline-size; --h: clamp(30px, 5.4svh, 52px); }
+.menu { container-type: inline-size; --h: clamp(30px, 5.4svh, 3.2rem); }
 .levels, .topics, .games { display: grid; gap: 7px; }
 .levels { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .topics { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 11px 0; }
@@ -14,15 +14,18 @@ button { font: inherit; font-weight: 700; color: #f2fbff; background: #0a2a40; b
 button:active { transform: scale(.95); }
 button:focus-visible { outline: 3px solid #7be7ff; outline-offset: 2px; }
 button[aria-pressed=true] { background: #ffd166; border-color: #ffd166; color: #10242e; box-shadow: 0 0 14px 1px #ffd16666; }
-.levels button { min-height: calc(var(--h) * 1.75); font-size: 16px; line-height: 1.05; }
-.levels i, .games i { display: block; font-style: normal; font-size: 25px; line-height: 1.15; }
-.topics button { height: var(--h); font-size: 18px; white-space: nowrap; overflow: hidden; }
+.levels button { min-height: calc(var(--h) * 1.75); font-size: 1rem; line-height: 1.05; }
+.levels i, .games i { display: block; font-style: normal; font-size: 1.56rem; line-height: 1.15; }
+.topics button { height: var(--h); font-size: 1.12rem; white-space: nowrap; overflow: hidden; }
 .topics i { font-style: normal; margin-right: 6px; }
-.games button { min-height: calc(var(--h) * 2); font-size: min(19px, 4.75cqw); background: #ff7a45; border-color: #ff7a45; color: #10242e; box-shadow: 0 5px 0 #b8481d; }
+.games button { min-height: calc(var(--h) * 2); font-size: min(1.19rem, 4.75cqw); background: #ff7a45; border-color: #ff7a45; color: #10242e; box-shadow: 0 5px 0 #b8481d; }
 .games button:active { transform: translateY(4px); box-shadow: 0 1px 0 #b8481d; }
 .games button:disabled { opacity: .4; cursor: default; }
-.day { display: block; margin: 9px auto 0; min-height: 38px; padding: 0 18px; border: 0; background: none; font-size: 17px; text-decoration: underline; text-underline-offset: 4px; }
-@container (min-width: 600px) { .topics { grid-template-columns: repeat(4, minmax(0, 1fr)); } .levels button { font-size: 18px; } .games button { font-size: 23px; } }
+.day { display: block; margin: 9px auto 0; min-height: 2.4rem; padding: 0 1.1rem; border: 0; background: none; font-size: 1.06rem; text-decoration: underline; text-underline-offset: 4px; }
+@container (min-width: 600px) { .topics { grid-template-columns: repeat(4, minmax(0, 1fr)); } .levels button { font-size: 1.12rem; } .games button { font-size: 1.44rem; } }
+@media (max-width: 640px) and (max-height: 600px) { .menu { --h: 28px; } .levels, .topics, .games { gap: 5px; } .topics { margin: 7px 0; } .day { margin-top: 5px; min-height: 2rem; } }
+@media (max-height: 500px) and (min-width: 600px) { .topics { grid-template-columns: repeat(6, minmax(0, 1fr)); margin: 7px 0; } .topics button { font-size: .82rem; height: 34px; } .topics i { margin-right: 3px; }
+    .levels button { min-height: 44px; } .levels i, .games i { display: inline; font-size: 1.1rem; margin-right: 5px; } .games button { min-height: 46px; font-size: 1.1rem; } .day { margin-top: 4px; } }
 """
 
 JS = """
@@ -49,8 +52,15 @@ export default function ({ data, parentElement, setTriggerValue }) {
   const go = game => {
     if (waiting) return;
     waiting = true;
-    setTimeout(() => { waiting = false; }, 4000);  // no answer: allow another try
-    setTriggerValue("go", { game, level: my.level, cats: [...my.cats], at: Date.now() });
+    // A tap can get lost while the page is being redrawn: send it again until the game opens.
+    let left = 4;
+    const send = () => {
+      if (!box.isConnected || window.karmaMenu !== my) return;
+      if (!left--) { waiting = false; return; }
+      setTriggerValue("go", { game, level: my.level, cats: [...my.cats], at: Date.now() });
+      setTimeout(send, 2000);
+    };
+    send();
   };
   const refresh = () => {
     data.levels.forEach(([, name], n) => levels.children[n].setAttribute("aria-pressed", name === my.level));
