@@ -156,6 +156,12 @@ def start(level):
              w_deadline=time.time() + rules["w_seconds"])
 
 
+def again(level):
+    """Next word. A second quick tap must not skip one."""
+    if S.w_end:
+        start(level)
+
+
 def depth():
     """Metres for a found word: 600, plus up to 250 for the time left and 150 for few guesses."""
     if S.w_end != "won":
@@ -217,5 +223,5 @@ def result(go_home):
         st.html(f'<div class="center"><b>{escape(S.w_name)}</b></div>')
     st.html(f'<div class="asked">{escape(S.w_clue)}</div>')
     if fresh():
-        st.button("Next word", type="primary", width="stretch", on_click=start, args=(S.w_level,))
+        st.button("Next word", type="primary", width="stretch", on_click=again, args=(S.w_level,))
     st.button("Home", width="stretch", on_click=go_home)

@@ -235,12 +235,13 @@ def square(depth):
 
 
 # ---------------------------------------------------------------- saved scores
-_lock = threading.Lock()
+_lock = threading.RLock()
 
 
 def load_scores():
     try:
-        return json.loads(SCORES_FILE.read_text(encoding="utf-8"))
+        with _lock:  # Windows cannot replace the file while it is being read
+            return json.loads(SCORES_FILE.read_text(encoding="utf-8"))
     except (FileNotFoundError, json.JSONDecodeError):
         return []
 

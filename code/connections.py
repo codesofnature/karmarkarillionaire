@@ -39,6 +39,12 @@ def start(level):
              c_deadline=time.time() + rules["c_seconds"])
 
 
+def again(level):
+    """Next puzzle. A second quick tap must not skip one."""
+    if S.c_end:
+        start(level)
+
+
 def finish(how):
     """how: won, lost or quit."""
     S.update(c_end=how, c_left=max(0.0, S.c_deadline - time.time()))
@@ -132,7 +138,8 @@ def board():
         if i not in S.c_solved:
             st.markdown(f"💡 **{S.c_groups[i]['theme']}**")
     hints = max(0, rules["c_hints"] - len(S.c_hinted)) if rules["c_hints"] else None
-    cards.show(act, id=S.c_id, words=S.c_words, turn=S.c_turn, note=S.c_note, bad=S.c_bad, hints=hints)
+    peeks = {w: h for g in S.c_groups for w, h in zip(g["words"], g.get("hints", ())) if w in S.c_words}
+    cards.show(act, id=S.c_id, words=S.c_words, peeks=peeks, turn=S.c_turn, note=S.c_note, bad=S.c_bad, hints=hints)
 
 
 def result(go_home):
@@ -152,5 +159,5 @@ def result(go_home):
     st.html(f'<div class="center">{"Perfect!" if won and not slips else ""}</div>')
     solved(S.c_solved + [i for i in range(len(S.c_groups)) if i not in S.c_solved])
     if fresh():
-        st.button("Next puzzle", type="primary", width="stretch", on_click=start, args=(S.c_level,))
+        st.button("Next puzzle", type="primary", width="stretch", on_click=again, args=(S.c_level,))
     st.button("Home", width="stretch", on_click=go_home)

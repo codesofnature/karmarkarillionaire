@@ -83,6 +83,8 @@ def finish_question(answer=None, base=0, reason=""):
 
 
 def next_question():
+    if S.screen != "reveal":
+        return  # a second quick tap, or a tap just as it moved on by itself
     S.index += 1
     if S.index < len(S.questions):
         return open_question()
@@ -169,7 +171,7 @@ def play():
             finish_question(reason="Out of air")
         elif found := eng.check_answer(q, guess, rules["typos"]):
             finish_question(*found)
-        else:
+        elif eng.normalize(guess) not in [eng.normalize(w) for w in S.wrong]:  # the same wrong guess costs nothing twice
             S.wrong.append(guess.strip())
             S.tries -= 1
             if S.tries == 0:
